@@ -54,7 +54,10 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-const manga = { mangaId: "5", mangaInfo: {} } as never;
+const manga = {
+    mangaId: "5",
+    mangaInfo: { primaryTitle: "Series" },
+} as never;
 const writes = () => sent.filter((r) => r.method === "POST");
 
 async function openForm(): Promise<MangaProgressForm> {
@@ -104,6 +107,107 @@ describe("progress form", () => {
         expect(writes().map((r) => r.url)).toEqual([
             `http://kavita/api/Reader/${action}`,
         ]);
+    });
+});
+
+describe("mark as read up to a chapter", () => {
+    const open = async () => {
+        volumes = [
+            // Kavita lists the chapters without a volume first
+            {
+                id: 2,
+                name: "-100000",
+                chapters: [chapter(4, 20, 0), chapter(5, 20, 0)],
+            },
+            {
+                id: 1,
+                name: "1",
+                chapters: [
+                    chapter(1, 20, 20),
+                    chapter(2, 20, 3),
+                    chapter(3, 20, 0),
+                ],
+            },
+            {
+                id: 3,
+                name: "0",
+                chapters: [chapter(9, 20, 0, { isSpecial: true })],
+            },
+        ];
+        const form = await openForm();
+        vi.spyOn(form, "reloadForm").mockImplementation(() => undefined);
+        return form;
+    };
+    const row = (form: MangaProgressForm) =>
+        (
+            form.getSections() as unknown as {
+                items: { id: string; subtitle?: string; form?: unknown }[];
+            }[]
+        )
+            .flatMap((section) => section.items)
+            .find((item) => item.id === "read_up_to");
+
+    it("offers the regular chapters, the last one first", async () => {
+        const { params } = row(await open())?.form as {
+            params: { value: string[]; items: { id: string; title: string }[] };
+        };
+        expect(params.value).toEqual([]);
+        expect(params.items.map((item) => item.id)).toEqual([
+            "5",
+            "4",
+            "3",
+            "2",
+            "1",
+        ]);
+        expect(params.items[4].title).toBe("✓ Vol 1 Ch 1");
+    });
+
+    it("marks what is not read yet, up to the chapter and no further", async () => {
+        const form = await open();
+        await form.handleReadUpToChange(["4"]);
+        expect(row(form)?.subtitle).toBe("3 chapters to mark as read");
+        await form.formDidSubmit();
+        expect(writes().map((r) => r.url)).toEqual([
+            "http://kavita/api/Reader/mark-multiple-read",
+        ]);
+        expect(JSON.parse(writes()[0].body as string)).toEqual({
+            seriesId: 5,
+            volumeIds: [],
+            chapterIds: [2, 3, 4],
+            generateReadingSession: false,
+        });
+    });
+
+    it("sends nothing when everything up to it is read already", async () => {
+        const form = await open();
+        await form.handleReadUpToChange(["1"]);
+        await form.formDidSubmit();
+        expect(writes()).toEqual([]);
+    });
+
+    it("can be given up, and never goes with a change of status", async () => {
+        const form = await open();
+        await form.handleReadUpToChange(["4"]);
+        await form.handleReadUpToChange([]);
+        await form.formDidSubmit();
+        expect(writes()).toEqual([]);
+
+        await form.handleReadUpToChange(["4"]);
+        await form.handleStatusChange(["unread"]);
+        await form.formDidSubmit();
+        expect(writes().map((r) => r.url)).toEqual([
+            "http://kavita/api/Reader/mark-unread",
+        ]);
+
+        await form.handleStatusChange(["read"]);
+        await form.handleReadUpToChange(["3"]);
+        await form.formDidSubmit();
+        expect(writes()[1].url).toContain("mark-multiple-read");
+    });
+
+    it("is not offered for a series read to the end", async () => {
+        volumes = [{ id: 1, name: "1", chapters: [chapter(1, 20, 20)] }];
+        expect(row(await openForm())).toBeUndefined();
     });
 });
 

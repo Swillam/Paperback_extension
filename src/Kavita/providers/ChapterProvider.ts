@@ -17,6 +17,7 @@ import {
 import {
     chapterDate,
     chapterName,
+    inReadingOrder,
     stripFileExtension,
 } from "../utils/chapters";
 import { fetchJSON } from "../utils/CommonUtils";
@@ -82,44 +83,50 @@ export class ChapterProvider {
 
         let i = 0;
         let j = 1;
-        for (const volume of result) {
-            for (const chapter of volume.chapters) {
-                const name = chapterName(chapter);
-                const title = stripFileExtension(chapter.range);
-                const time = chapterDate(chapter.releaseDate, chapter.created);
+        const ofKind = (isSpecial: boolean) =>
+            inReadingOrder(
+                result.map((volume) => ({
+                    ...volume,
+                    chapters: volume.chapters.filter(
+                        (chapter) => chapter.isSpecial === isSpecial,
+                    ),
+                })),
+            );
+        for (const { volume, chapter } of [...ofKind(false), ...ofKind(true)]) {
+            const name = chapterName(chapter);
+            const title = stripFileExtension(chapter.range);
+            const time = chapterDate(chapter.releaseDate, chapter.created);
 
-                const item: Chapter = {
-                    chapterId: `${chapter.id}`,
-                    sourceManga,
-                    title: chapter.isSpecial ? title : name,
-                    // Specials all have the number -100000: count them instead
-                    chapNum: chapter.isSpecial
-                        ? j++
-                        : chapter.number === "-100000"
-                          ? 1
-                          : parseFloat(chapter.number),
-                    volume: chapter.isSpecial
-                        ? 0
-                        : volume.name === "-100000"
-                          ? 0
-                          : parseFloat(volume.name), // assign both special and chapters w/o volumes w/ volume 0 as it's hidden by paperback,
-                    langCode:
-                        normalizeLanguage(chapter.language) ?? seriesLanguage,
-                    version: `${chapter.isSpecial ? "Specials · " : ""}`,
-                    publishDate: time,
-                    sortingIndex: i,
-                    additionalInfo: {
-                        pages: `${chapter.pages}`,
-                        pagesRead: `${chapter.pagesRead}`,
-                        volumeId: `${volume.id}`,
-                    },
-                };
+            const item: Chapter = {
+                chapterId: `${chapter.id}`,
+                sourceManga,
+                title: chapter.isSpecial ? title : name,
+                // Specials all have the number -100000: count them instead
+                chapNum: chapter.isSpecial
+                    ? j++
+                    : chapter.number === "-100000"
+                      ? 1
+                      : parseFloat(chapter.number),
+                volume: chapter.isSpecial
+                    ? 0
+                    : volume.name === "-100000"
+                      ? 0
+                      : parseFloat(volume.name), // assign both special and chapters w/o volumes w/ volume 0 as it's hidden by paperback,
+                langCode: normalizeLanguage(chapter.language) ?? seriesLanguage,
+                version: `${chapter.isSpecial ? "Specials · " : ""}`,
+                publishDate: time,
+                sortingIndex: i,
+                additionalInfo: {
+                    pages: `${chapter.pages}`,
+                    pagesRead: `${chapter.pagesRead}`,
+                    volumeId: `${volume.id}`,
+                },
+            };
 
-                i++;
+            i++;
 
-                if (chapter.isSpecial) specials.push(item);
-                else chapters.push(item);
-            }
+            if (chapter.isSpecial) specials.push(item);
+            else chapters.push(item);
         }
 
         return chapters.concat(specials);
