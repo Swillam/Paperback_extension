@@ -1,6 +1,7 @@
 import { SourceManga, Tag, TagSection } from "@paperback/types";
 import { getKavitaApiKey, getKavitaUrl, getUseAgeRatings } from "../settings";
 import { fetchJSON, KAVITA_PUBLICATION_STATUS } from "../utils/CommonUtils";
+import { seriesExtras } from "../utils/extras";
 import { coverUrl } from "../utils/images";
 import {
     buildSynopsis,
@@ -37,9 +38,10 @@ export class MangaProvider {
             method: "GET",
         };
 
-        const [seriesResult, seriesMetadata] = await Promise.all([
+        const [seriesResult, seriesMetadata, related] = await Promise.all([
             fetchJSON<Kavita.SerieResponse>(seriesRequest),
             fetchJSON<Kavita.SerieMetadata>(metadataRequest),
+            this.getRelatedSeries(mangaId),
         ]);
 
         const tagSections: TagSection[] = [];
@@ -91,6 +93,12 @@ export class MangaProvider {
                     getUseAgeRatings() ? seriesMetadata.ageRating : undefined,
                 ),
                 shareUrl: `${kavitaURL}/title/${mangaId}`,
+                extras: seriesExtras(
+                    seriesMetadata,
+                    related,
+                    kavitaURL,
+                    kavitaAPI,
+                ),
                 rating: seriesResult.userRating,
                 artworkUrls:
                     /*artworkUrls.length > 0 ? artworkUrls :*/ undefined,
@@ -118,6 +126,21 @@ export class MangaProvider {
             ],
         );
         return sourceManga;
+    }
+
+    // Sequels, spin-offs...: the title page does without them on an error
+    private async getRelatedSeries(
+        mangaId: string,
+    ): Promise<Partial<Kavita.RelatedSeries>> {
+        try {
+            return await fetchJSON<Kavita.RelatedSeries>({
+                url: `${getKavitaUrl()}/Series/all-related?seriesId=${mangaId}`,
+                method: "GET",
+            });
+        } catch (error) {
+            console.log(`Could not load the related series: ${String(error)}`);
+            return {};
+        }
     }
 
     /**

@@ -2,11 +2,13 @@ import {
     AdvancedSearchForm,
     closureSelector,
     FormSectionElement,
+    InputRow,
     Section,
     SelectSection,
     TagSection,
     TriStateSelectRow,
 } from "@paperback/types";
+import { PERSON_SEARCH_ID } from "../utils/extras";
 import {
     PUBLICATION_STATUS_OPTIONS,
     READ_STATE_OPTIONS,
@@ -46,6 +48,7 @@ export class KavitaSearchForm extends AdvancedSearchForm {
     private library: string[];
     private status: string[];
     private readState: string[];
+    private person: string;
     private includeOperator: string[];
     private excludeOperator: string[];
     private tags: Record<string, TagChoices>;
@@ -59,6 +62,7 @@ export class KavitaSearchForm extends AdvancedSearchForm {
         this.library = known(metadata.library, libraries);
         this.status = known(metadata.status, PUBLICATION_STATUS_OPTIONS);
         this.readState = known(metadata.readState, READ_STATE_OPTIONS);
+        this.person = metadata.person ?? "";
         this.includeOperator = [
             known(metadata.includeOperator, OPERATORS)[0] ?? "AND",
         ];
@@ -78,6 +82,7 @@ export class KavitaSearchForm extends AdvancedSearchForm {
             library: this.library,
             status: this.status,
             readState: this.readState,
+            person: this.person,
             includeOperator: this.includeOperator,
             excludeOperator: this.excludeOperator,
             tags: this.tags,
@@ -99,6 +104,21 @@ export class KavitaSearchForm extends AdvancedSearchForm {
                 this.readState,
                 READ_STATE_OPTIONS,
             ),
+            // Filled in by Paperback when a person is tapped on a title page
+            Section({ id: "staff", header: "Author or Artist" }, [
+                InputRow(PERSON_SEARCH_ID, {
+                    title: "Name",
+                    value: this.person,
+                    onValueChange: closureSelector(
+                        this,
+                        PERSON_SEARCH_ID,
+                        (value: string): Promise<void> => {
+                            this.person = value;
+                            return Promise.resolve();
+                        },
+                    ),
+                }),
+            ]),
             Section(
                 { id: "tags", header: "Genres, People and Tags" },
                 this.tagSections.map((section) => this.tagRow(section)),

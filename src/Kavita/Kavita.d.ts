@@ -407,6 +407,38 @@ declare namespace Kavita {
         seriesId: number;
     }
 
+    type SeriesStaff = Pick<
+        SerieMetadata,
+        | "writers"
+        | "pencillers"
+        | "coverArtists"
+        | "inkers"
+        | "colorists"
+        | "letterers"
+        | "editors"
+        | "translators"
+    >;
+
+    // RelatedSeriesDto
+    type RelatedSeries = Record<
+        | "parent"
+        | "prequels"
+        | "sequels"
+        | "sideStories"
+        | "spinOffs"
+        | "adaptations"
+        | "alternativeVersions"
+        | "alternativeSettings"
+        | "editions"
+        | "annuals"
+        | "contains"
+        | "characters"
+        | "cameos"
+        | "doujinshis"
+        | "others",
+        { id: number; name: string }[] | null | undefined
+    >;
+
     // How Kavita opens a series for the user (UserReadingProfileDto, partial)
     interface ReadingProfile {
         readerMode: number;
