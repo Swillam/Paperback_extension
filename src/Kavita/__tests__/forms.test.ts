@@ -51,6 +51,14 @@ const row = (form: { getSections: () => unknown[] }, id: string): Element => {
     return found;
 };
 
+// A select row opens a form of its own: its choices and options are there
+const select = (form: { getSections: () => unknown[] }, id: string) =>
+    (
+        row(form, id)["form"] as {
+            params: { value: string[]; items: { id: string }[] };
+        }
+    ).params;
+
 describe("SettingsForm", () => {
     it("has one entry per theme and a reset button", () => {
         const form = new SettingsForm();
@@ -185,12 +193,15 @@ describe("SearchSettingsForm", () => {
 
     it("shows the default chapter language", () => {
         expect(
-            row(new SearchSettingsForm(), "defaultLanguage")["value"],
+            select(new SearchSettingsForm(), "defaultLanguage").value,
         ).toEqual(["en"]);
         state["kavita_default_language"] = ["fr"];
-        const props = row(new SearchSettingsForm(), "defaultLanguage");
-        expect(props["value"]).toEqual(["fr"]);
-        expect(String(props["subtitle"])).toContain("French");
+        expect(
+            select(new SearchSettingsForm(), "defaultLanguage").value,
+        ).toEqual(["fr"]);
+        expect(row(new SearchSettingsForm(), "defaultLanguage")["value"]).toBe(
+            "French",
+        );
     });
 
     it("keeps the stepper within the allowed page sizes", () => {
@@ -204,15 +215,13 @@ describe("UpdateSettingsForm", () => {
     it("shows the current defaults", () => {
         const form = new UpdateSettingsForm();
         expect(row(form, "optimizeUpdates")["value"]).toBe(true);
-        expect(row(form, "skipUnread")["value"]).toEqual(["0"]);
-        expect(row(form, "skipNew")["value"]).toEqual(["0"]);
-        expect(row(form, "skipStatuses")["value"]).toEqual([]);
+        expect(select(form, "skipUnread").value).toEqual(["0"]);
+        expect(select(form, "skipNew").value).toEqual(["0"]);
+        expect(select(form, "skipStatuses").value).toEqual([]);
     });
 
     it("offers the publication statuses", () => {
-        const options = row(new UpdateSettingsForm(), "skipStatuses")[
-            "options"
-        ] as { id: string }[];
+        const options = select(new UpdateSettingsForm(), "skipStatuses").items;
         expect(options.map((o) => o.id)).toContain("Completed");
     });
 
@@ -220,8 +229,8 @@ describe("UpdateSettingsForm", () => {
         state["kavita_skip_unread"] = ["50"];
         state["kavita_skip_status"] = ["Completed"];
         const form = new UpdateSettingsForm();
-        expect(row(form, "skipUnread")["value"]).toEqual(["50"]);
+        expect(select(form, "skipUnread").value).toEqual(["50"]);
         expect(String(row(form, "skipUnread")["subtitle"])).toContain("50%");
-        expect(row(form, "skipStatuses")["value"]).toEqual(["Completed"]);
+        expect(select(form, "skipStatuses").value).toEqual(["Completed"]);
     });
 });

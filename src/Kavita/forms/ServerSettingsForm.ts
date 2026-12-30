@@ -38,7 +38,7 @@ export class ServerSettingsForm extends Form {
         this.reloadForm();
     }
 
-    override getSections(): FormSectionElement[] {
+    override getSections(): FormSectionElement<unknown>[] {
         return [
             Section("info", [
                 LabelRow("demo", {

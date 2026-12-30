@@ -1,4 +1,5 @@
 import {
+    AdvancedSearchForm,
     Chapter,
     ChapterDetails,
     ChapterProviding,
@@ -9,20 +10,19 @@ import {
     Extension,
     Form,
     ManagedCollection,
-    ManagedCollectionChangeset,
+    ManagedCollectionChange,
+    ManagedCollectionChangeFailure,
+    ManagedCollectionItems,
     ManagedCollectionProviding,
     MangaProgress,
     MangaProgressProviding,
     MangaProviding,
     PagedResults,
-    SearchFilter,
-    SearchQuery,
     SearchResultItem,
     SearchResultsProviding,
     SettingsFormProviding,
     SortingOption,
     SourceManga,
-    TagSection,
     TrackedMangaChapterReadAction,
     UpdateManager,
 } from "@paperback/types";
@@ -36,6 +36,7 @@ import { MangaProvider } from "./providers/MangaProvider";
 import { ProgressProvider } from "./providers/ProgressProvider";
 import { RatingProvider } from "./providers/RatingProvider";
 import { SearchProvider } from "./providers/SearchProvider";
+import type { KavitaSearchQuery } from "./utils/filters";
 
 // Should match the capabilities which you defined in pbconfig.ts
 type KavitaImplementation = SettingsFormProviding &
@@ -89,14 +90,16 @@ export class KavitaExtension implements KavitaImplementation {
         return this.mangaProvider.getMangaDetails(mangaId);
     }
 
-    // Populate search filters
-    async getSearchFilters(): Promise<SearchFilter[]> {
-        return this.searchProvider.getSearchFilters();
+    // Form of the search filters
+    async getAdvancedSearchForm(
+        query: KavitaSearchQuery,
+    ): Promise<AdvancedSearchForm> {
+        return this.searchProvider.getAdvancedSearchForm(query);
     }
 
     // Populates search
     async getSearchResults(
-        query: SearchQuery,
+        query: KavitaSearchQuery,
         metadata: Kavita.Metadata,
         sortingOption?: SortingOption,
     ): Promise<PagedResults<SearchResultItem>> {
@@ -109,10 +112,6 @@ export class KavitaExtension implements KavitaImplementation {
 
     async getSortingOptions(): Promise<SortingOption[]> {
         return this.searchProvider.getSortingOptions();
-    }
-
-    async getSearchTags(): Promise<TagSection[]> {
-        return this.searchProvider.getSearchTags();
     }
 
     // ChapterProviding implementation
@@ -154,24 +153,20 @@ export class KavitaExtension implements KavitaImplementation {
     }
 
     // ManagedCollectionProviding implementation
-    async getManagedLibraryCollections(): Promise<ManagedCollection[]> {
-        return this.collectionProvider.getManagedLibraryCollections();
+    async getManagedCollections(): Promise<ManagedCollection[]> {
+        return this.collectionProvider.getManagedCollections();
     }
 
-    async getSourceMangaInManagedCollection(
-        managedCollection: ManagedCollection,
-    ): Promise<SourceManga[]> {
-        return this.collectionProvider.getSourceMangaInManagedCollection(
-            managedCollection,
-        );
+    async getManagedCollectionItems(
+        collections: ManagedCollection[],
+    ): Promise<ManagedCollectionItems[]> {
+        return this.collectionProvider.getManagedCollectionItems(collections);
     }
 
-    async commitManagedCollectionChanges(
-        changeset: ManagedCollectionChangeset,
-    ): Promise<void> {
-        return this.collectionProvider.commitManagedCollectionChanges(
-            changeset,
-        );
+    async applyManagedCollectionChanges(
+        changes: ManagedCollectionChange[],
+    ): Promise<ManagedCollectionChangeFailure[]> {
+        return this.collectionProvider.applyManagedCollectionChanges(changes);
     }
 
     // DiscoverSectionProviding implementation

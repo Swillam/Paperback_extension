@@ -1,6 +1,8 @@
 import {
     ManagedCollection,
-    ManagedCollectionChangeset,
+    ManagedCollectionChange,
+    ManagedCollectionChangeFailure,
+    ManagedCollectionItems,
     SourceManga,
 } from "@paperback/types";
 import { getKavitaApiKey, getKavitaUrl } from "../settings";
@@ -26,7 +28,7 @@ const MAX_PAGES = 50;
 export class CollectionProvider {
     constructor(private ratingProvider = new RatingProvider()) {}
 
-    async getManagedLibraryCollections(): Promise<ManagedCollection[]> {
+    async getManagedCollections(): Promise<ManagedCollection[]> {
         const collections = await fetchJSON<Kavita.CollectionTag[]>({
             url: `${getKavitaUrl()}/Collection?ownedOnly=true`,
             method: "GET",
@@ -41,7 +43,22 @@ export class CollectionProvider {
         ];
     }
 
-    async getSourceMangaInManagedCollection(
+    /**
+     * Series of each collection. One that cannot be read fails the whole call:
+     * given as empty, its series would look removed.
+     */
+    async getManagedCollectionItems(
+        collections: ManagedCollection[],
+    ): Promise<ManagedCollectionItems[]> {
+        return Promise.all(
+            collections.map(async (collection) => ({
+                collectionId: collection.id,
+                items: await this.fetchCollection(collection),
+            })),
+        );
+    }
+
+    private async fetchCollection(
         collection: ManagedCollection,
     ): Promise<SourceManga[]> {
         const ref = this.parse(collection);
@@ -69,42 +86,105 @@ export class CollectionProvider {
         return mangas;
     }
 
-    async commitManagedCollectionChanges(
-        changeset: ManagedCollectionChangeset,
-    ): Promise<void> {
-        const ref = this.parse(changeset.collection);
-        const additions = toSeriesIds(changeset.additions);
-        const deletions = toSeriesIds(changeset.deletions);
+    /**
+     * Sends the changes, one request per collection, and returns the ones that
+     * failed. A title being moved is only removed once it was added.
+     */
+    async applyManagedCollectionChanges(
+        changes: ManagedCollectionChange[],
+    ): Promise<ManagedCollectionChangeFailure[]> {
+        const failures = new Map<string, string>();
+        const run = async (
+            action: "add" | "remove",
+            collectionOf: (
+                change: ManagedCollectionChange,
+            ) => ManagedCollection | undefined,
+        ) => {
+            const groups = new Map<
+                string,
+                {
+                    collection: ManagedCollection;
+                    changes: ManagedCollectionChange[];
+                }
+            >();
+            for (const change of changes) {
+                const collection = collectionOf(change);
+                if (!collection || failures.has(change.id)) continue;
+                if (toSeriesIds([change.sourceManga]).length === 0) {
+                    failures.set(change.id, "Not a Kavita series");
+                    continue;
+                }
+                const group = groups.get(collection.id) ?? {
+                    collection,
+                    changes: [],
+                };
+                group.changes.push(change);
+                groups.set(collection.id, group);
+            }
 
+            for (const group of groups.values()) {
+                const seriesIds = toSeriesIds(
+                    group.changes.map((change) => change.sourceManga),
+                );
+                try {
+                    await this[action](group.collection, seriesIds);
+                } catch (error) {
+                    const reason =
+                        error instanceof Error ? error.message : String(error);
+                    for (const { id } of group.changes) {
+                        failures.set(id, reason);
+                    }
+                }
+            }
+        };
+
+        await run("add", (change) =>
+            change.type === "remove" ? undefined : change.to,
+        );
+        await run("remove", (change) =>
+            change.type === "add" ? undefined : change.from,
+        );
+
+        return [...failures].map(([changeId, reason]) => ({
+            changeId,
+            reason,
+        }));
+    }
+
+    private async add(
+        collection: ManagedCollection,
+        seriesIds: number[],
+    ): Promise<void> {
+        const ref = this.parse(collection);
         if (ref.kind === "want-to-read") {
-            await this.post("/want-to-read/add-series", {
-                seriesIds: additions,
-            });
-            await this.post("/want-to-read/remove-series", {
-                seriesIds: deletions,
-            });
+            await this.post("/want-to-read/add-series", { seriesIds });
             return;
         }
+        await this.post("/Collection/update-for-series", {
+            collectionTagId: ref.id,
+            collectionTagTitle: collection.title,
+            seriesIds,
+        });
+    }
 
-        if (additions.length > 0) {
-            await this.post("/Collection/update-for-series", {
-                collectionTagId: ref.id,
-                collectionTagTitle: changeset.collection.title,
-                seriesIds: additions,
-            });
+    private async remove(
+        collection: ManagedCollection,
+        seriesIds: number[],
+    ): Promise<void> {
+        const ref = this.parse(collection);
+        if (ref.kind === "want-to-read") {
+            await this.post("/want-to-read/remove-series", { seriesIds });
+            return;
         }
-
-        if (deletions.length > 0) {
-            // Kavita wants the whole collection back to remove series from it
-            const tag = await fetchJSON<Kavita.CollectionTag>({
-                url: `${getKavitaUrl()}/Collection/single?collectionId=${ref.id}`,
-                method: "GET",
-            });
-            await this.post("/Collection/update-series", {
-                tag,
-                seriesIdsToRemove: deletions,
-            });
-        }
+        // Kavita wants the whole collection back to remove series from it
+        const tag = await fetchJSON<Kavita.CollectionTag>({
+            url: `${getKavitaUrl()}/Collection/single?collectionId=${ref.id}`,
+            method: "GET",
+        });
+        await this.post("/Collection/update-series", {
+            tag,
+            seriesIdsToRemove: seriesIds,
+        });
     }
 
     private parse(collection: ManagedCollection): CollectionRef {
@@ -143,15 +223,6 @@ export class CollectionProvider {
     }
 
     private async post(path: string, body: object): Promise<void> {
-        // Nothing to send: skip the request
-        if (
-            "seriesIds" in body &&
-            Array.isArray(body.seriesIds) &&
-            body.seriesIds.length === 0
-        ) {
-            return;
-        }
-
         await sendChecked({
             url: `${getKavitaUrl()}${path}`,
             method: "POST",

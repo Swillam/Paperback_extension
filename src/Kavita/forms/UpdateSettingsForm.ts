@@ -44,7 +44,7 @@ export class UpdateSettingsForm extends Form {
         getSkipStatuses(),
     );
 
-    override getSections(): FormSectionElement[] {
+    override getSections(): FormSectionElement<unknown>[] {
         const unread = parseInt(this.skipUnread.value[0] ?? "0");
         const added = parseInt(this.skipNew.value[0] ?? "0");
 
@@ -66,7 +66,8 @@ export class UpdateSettingsForm extends Form {
                         title: "Skip by Unread Chapters",
                         subtitle: describeSkip(unread, "unread"),
                         value: this.skipUnread.value,
-                        options: skipThresholdOptions("unread"),
+                        layout: "list",
+                        items: skipThresholdOptions("unread"),
                         minItemCount: 1,
                         maxItemCount: 1,
                         onValueChange: this.skipUnread.selector,
@@ -75,7 +76,8 @@ export class UpdateSettingsForm extends Form {
                         title: "Skip by New Chapters",
                         subtitle: describeSkip(added, "new"),
                         value: this.skipNew.value,
-                        options: skipThresholdOptions("new"),
+                        layout: "list",
+                        items: skipThresholdOptions("new"),
                         minItemCount: 1,
                         maxItemCount: 1,
                         onValueChange: this.skipNew.selector,
@@ -87,7 +89,8 @@ export class UpdateSettingsForm extends Form {
                                 ? `Skipping: ${this.skipStatuses.value.join(", ")}`
                                 : "Pick the statuses to skip",
                         value: this.skipStatuses.value,
-                        options: STATUS_OPTIONS,
+                        layout: "list",
+                        items: STATUS_OPTIONS,
                         minItemCount: 0,
                         maxItemCount: STATUS_OPTIONS.length,
                         onValueChange: this.skipStatuses.selector,

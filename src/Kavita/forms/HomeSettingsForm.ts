@@ -67,7 +67,7 @@ export class HomeSettingsForm extends Form {
         this.reloadForm();
     }
 
-    override getSections(): FormSectionElement[] {
+    override getSections(): FormSectionElement<unknown>[] {
         return [
             Section(
                 { id: "visibility", header: "Home Sections" },

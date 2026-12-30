@@ -427,9 +427,10 @@ declare namespace Kavita {
         allowMetadataMatching: boolean;
     }
 
-    interface Metadata {
+    // A type and not an interface: Paperback wants plain JSON
+    type Metadata = {
         offset?: number;
-    }
+    };
 
     interface RecentlyUpdatedResponse {
         seriesName: string;

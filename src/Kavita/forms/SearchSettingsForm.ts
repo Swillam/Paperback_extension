@@ -40,7 +40,7 @@ export class SearchSettingsForm extends Form {
         getDefaultLanguage(),
     ]);
 
-    override getSections(): FormSectionElement[] {
+    override getSections(): FormSectionElement<unknown>[] {
         return [
             Section("lists", [
                 StepperRow("pageSize", {
@@ -62,9 +62,10 @@ export class SearchSettingsForm extends Form {
                 }),
                 SelectRow("defaultLanguage", {
                     title: "Default Chapter Language",
-                    subtitle: `${this.languageTitle()}, for the series without a language in Kavita`,
+                    subtitle: "For the series without a language in Kavita",
                     value: this.defaultLanguage.value,
-                    options: LANGUAGE_OPTIONS,
+                    layout: "list",
+                    items: LANGUAGE_OPTIONS,
                     minItemCount: 1,
                     maxItemCount: 1,
                     onValueChange: this.defaultLanguage.selector,
@@ -80,10 +81,5 @@ export class SearchSettingsForm extends Form {
                 }),
             ]),
         ];
-    }
-
-    private languageTitle(): string {
-        const id = this.defaultLanguage.value[0];
-        return LANGUAGE_OPTIONS.find((o) => o.id === id)?.title ?? "English";
     }
 }

@@ -7,6 +7,9 @@ Changes to the Kavita extension, newest first.
 - Fix: the new chapters of a series that still had unread ones were never found. "Skip by Unread Chapters" (Updates) was on by default; it is now off, unless you chose a value yourself.
 - Fix: Paperback was told that the next chapter to read was already read. It now gets the last chapter read to the end, or nothing for a series not started.
 - Fix: the chapters without a language in Kavita were all shown as English. They now take the language of their series, else the new "Default Chapter Language" setting (Search & Lists).
+- Built with the Paperback tools alpha.95 instead of alpha.64: a recent Paperback 0.9 is needed.
+- **Search filters** are now a form, with Submit and Cancel. The library, the status and the read state are chosen by a tap, the genres, people and tags are included or excluded in a list.
+- **Collections**: a change that Kavita refuses is reported to Paperback, and the others are still applied. A series moved from a collection to another is only removed from the first one once it was added to the second.
 
 ## 1.1.0
 

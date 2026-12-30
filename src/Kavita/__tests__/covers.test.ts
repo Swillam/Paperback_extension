@@ -132,7 +132,7 @@ describe("covers returned by the providers", () => {
 
     it("search results", async () => {
         const result = await new SearchProvider().getSearchResults(
-            { title: "Series", filters: [] },
+            { title: "Series" },
             {},
         );
         expect(result.items.length).toBeGreaterThan(0);
@@ -147,11 +147,14 @@ describe("covers returned by the providers", () => {
     });
 
     it("the library collections", async () => {
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection({
-                id: "want-to-read",
-                title: "x",
-            });
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
+                {
+                    id: "want-to-read",
+                    title: "x",
+                },
+            ])
+        )[0].items;
         expect(mangas.length).toBeGreaterThan(0);
         for (const manga of mangas)
             expect(manga.mangaInfo.thumbnailUrl).toMatch(LOOKS_LIKE_AN_IMAGE);

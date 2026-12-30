@@ -1,4 +1,4 @@
-import type { SearchQuery } from "@paperback/types";
+import type { JSONObject, SearchQuery } from "@paperback/types";
 
 // Kavita FilterField enum values
 export const FILTER_FIELD = {
@@ -60,22 +60,44 @@ export interface FilterPlan {
     required: FilterGroup | undefined;
 }
 
-// Value of the dropdown filters meaning "no restriction"
-export const ANY_VALUE = "any";
+// Genres, people or tags chosen in the search form, by id
+export type TagChoices = Record<string, "included" | "excluded">;
+
+/**
+ * Choices of the search form, saved by Paperback with the search. The single
+ * choices are lists of one id (as the form elements want them), empty for "any".
+ */
+export interface KavitaSearchMetadata extends JSONObject {
+    library?: string[];
+    status?: string[];
+    readState?: string[];
+    includeOperator?: string[];
+    excludeOperator?: string[];
+    tags?: Record<string, TagChoices>;
+}
+
+export type KavitaSearchQuery = SearchQuery<KavitaSearchMetadata>;
+
+// Kavita field of each group of tags of the search form
+export const TAG_GROUP_FIELDS: Record<string, number> = {
+    genres: FILTER_FIELD.genres,
+    people: FILTER_FIELD.writers,
+    tags: FILTER_FIELD.tags,
+};
 
 // Kavita PublicationStatus enum values
 export const PUBLICATION_STATUS_OPTIONS = [
-    { id: "0", value: "Ongoing" },
-    { id: "1", value: "Hiatus" },
-    { id: "2", value: "Completed" },
-    { id: "3", value: "Cancelled" },
-    { id: "4", value: "Ended" },
+    { id: "0", title: "Ongoing" },
+    { id: "1", title: "Hiatus" },
+    { id: "2", title: "Completed" },
+    { id: "3", title: "Cancelled" },
+    { id: "4", title: "Ended" },
 ];
 
 export const READ_STATE_OPTIONS = [
-    { id: "unread", value: "Unread" },
-    { id: "reading", value: "In progress" },
-    { id: "read", value: "Read" },
+    { id: "unread", title: "Unread" },
+    { id: "reading", title: "In progress" },
+    { id: "read", title: "Read" },
 ];
 
 /**
@@ -101,7 +123,7 @@ export function extractTagId(tagId: string): string | undefined {
 /**
  * Reads the include/exclude tags and operators selected in the search filters.
  */
-export function parseFilters(query: SearchQuery): {
+export function parseFilters(query: KavitaSearchQuery): {
     include: Kavita.FilterStatementDto[];
     exclude: Kavita.FilterStatementDto[];
     includeCombination: number;
@@ -109,39 +131,20 @@ export function parseFilters(query: SearchQuery): {
 } {
     const include: Kavita.FilterStatementDto[] = [];
     const exclude: Kavita.FilterStatementDto[] = [];
-    let includeCombination: number = FILTER_COMBINATION.And;
-    let excludeCombination: number = FILTER_COMBINATION.Or;
+    const metadata = query.metadata ?? {};
+    const includeCombination =
+        metadata.includeOperator?.[0] === "OR"
+            ? FILTER_COMBINATION.Or
+            : FILTER_COMBINATION.And;
+    const excludeCombination =
+        metadata.excludeOperator?.[0] === "AND"
+            ? FILTER_COMBINATION.And
+            : FILTER_COMBINATION.Or;
 
-    // Map tag section IDs to Kavita FilterField values
-    const tagSectionToField: Record<string, number> = {
-        "tags-genres": FILTER_FIELD.genres,
-        "tags-people": FILTER_FIELD.writers,
-        "tags-tags": FILTER_FIELD.tags,
-    };
-
-    for (const filter of query.filters ?? []) {
-        if (filter.id === "includeOperator") {
-            includeCombination =
-                filter.value === "OR"
-                    ? FILTER_COMBINATION.Or
-                    : FILTER_COMBINATION.And;
-            continue;
-        }
-        if (filter.id === "excludeOperator") {
-            excludeCombination =
-                filter.value === "OR"
-                    ? FILTER_COMBINATION.Or
-                    : FILTER_COMBINATION.And;
-            continue;
-        }
-
-        const field = tagSectionToField[filter.id];
-        if (field === undefined) continue;
-
-        const filterValue = filter.value as Record<string, string>;
-        if (!filterValue || typeof filterValue !== "object") continue;
-
-        for (const [tagId, status] of Object.entries(filterValue)) {
+    for (const [group, field] of Object.entries(TAG_GROUP_FIELDS)) {
+        for (const [tagId, status] of Object.entries(
+            metadata.tags?.[group] ?? {},
+        )) {
             const id = extractTagId(tagId);
             if (id === undefined) continue;
 
@@ -167,7 +170,7 @@ export function parseFilters(query: SearchQuery): {
  * include statements in one request, the excluded series are fetched
  * separately and removed from the results.
  */
-function buildTagPlan(query: SearchQuery): Omit<FilterPlan, "required"> {
+function buildTagPlan(query: KavitaSearchQuery): Omit<FilterPlan, "required"> {
     const { include, exclude, includeCombination, excludeCombination } =
         parseFilters(query);
 
@@ -229,47 +232,46 @@ function buildTagPlan(query: SearchQuery): Omit<FilterPlan, "required"> {
 }
 
 /**
- * Library, publication status and read state selected in the dropdown filters,
+ * Library, publication status and read state selected in the search form,
  * as statements that must all be satisfied.
  */
 export function parseConstraints(
-    query: SearchQuery,
+    query: KavitaSearchQuery,
 ): Kavita.FilterStatementDto[] {
     const statements: Kavita.FilterStatementDto[] = [];
+    const metadata = query.metadata ?? {};
+    const library = metadata.library?.[0] ?? "";
+    const status = metadata.status?.[0] ?? "";
+    const readState = metadata.readState?.[0];
+    const progress = (comparison: number, percent: string) => ({
+        comparison,
+        field: FILTER_FIELD.readProgress,
+        value: percent,
+    });
 
-    for (const filter of query.filters ?? []) {
-        const value = typeof filter.value === "string" ? filter.value : "";
-        if (value === "" || value === ANY_VALUE) continue;
-
-        if (filter.id === "library" && /^\d+$/.test(value)) {
-            statements.push({
-                comparison: FILTER_COMPARISON.Equal,
-                field: FILTER_FIELD.libraries,
-                value,
-            });
-        } else if (filter.id === "status" && /^\d+$/.test(value)) {
-            statements.push({
-                comparison: FILTER_COMPARISON.Equal,
-                field: FILTER_FIELD.publicationStatus,
-                value,
-            });
-        } else if (filter.id === "readState") {
-            const progress = (comparison: number, percent: string) => ({
-                comparison,
-                field: FILTER_FIELD.readProgress,
-                value: percent,
-            });
-            if (value === "unread") {
-                statements.push(progress(FILTER_COMPARISON.Equal, "0"));
-            } else if (value === "reading") {
-                statements.push(
-                    progress(FILTER_COMPARISON.GreaterThan, "0"),
-                    progress(FILTER_COMPARISON.LessThan, "100"),
-                );
-            } else if (value === "read") {
-                statements.push(progress(FILTER_COMPARISON.Equal, "100"));
-            }
-        }
+    if (/^\d+$/.test(library)) {
+        statements.push({
+            comparison: FILTER_COMPARISON.Equal,
+            field: FILTER_FIELD.libraries,
+            value: library,
+        });
+    }
+    if (/^\d+$/.test(status)) {
+        statements.push({
+            comparison: FILTER_COMPARISON.Equal,
+            field: FILTER_FIELD.publicationStatus,
+            value: status,
+        });
+    }
+    if (readState === "unread") {
+        statements.push(progress(FILTER_COMPARISON.Equal, "0"));
+    } else if (readState === "reading") {
+        statements.push(
+            progress(FILTER_COMPARISON.GreaterThan, "0"),
+            progress(FILTER_COMPARISON.LessThan, "100"),
+        );
+    } else if (readState === "read") {
+        statements.push(progress(FILTER_COMPARISON.Equal, "100"));
     }
 
     return statements;
@@ -280,7 +282,7 @@ export function parseConstraints(
  * include/exclude operators, plus the dropdown constraints (library, status,
  * read state) which are merged in the main request whenever it is ANDed.
  */
-export function buildFilterPlan(query: SearchQuery): FilterPlan {
+export function buildFilterPlan(query: KavitaSearchQuery): FilterPlan {
     const plan = buildTagPlan(query);
     const constraints = parseConstraints(query);
 
