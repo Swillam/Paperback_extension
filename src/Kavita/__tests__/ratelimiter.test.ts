@@ -1,6 +1,6 @@
 import { BasicRateLimiter } from "@paperback/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { KavitaRateLimiter } from "../KavitaRateLimiter";
+import { KavitaRateLimiter, RATE_LIMIT } from "../KavitaRateLimiter";
 
 let sleeps: number[];
 
@@ -19,11 +19,7 @@ afterEach(() => {
 });
 
 // The options of the extension
-const options = {
-    numberOfRequests: 15,
-    bufferInterval: 10,
-    ignoreImages: true,
-};
+const options = RATE_LIMIT;
 const request = (url: string) => ({ url, method: "GET" });
 const cover = (id: number) =>
     `http://kavita/api/image/series-cover?seriesId=${id}&apiKey=key`;
@@ -86,5 +82,17 @@ describe("rate limiter and Kavita covers", () => {
             Array.from({ length: 10 }, (_, i) => api(i)),
         );
         expect(sleeps).toEqual([]);
+    });
+
+    it("never makes the user wait for more than a second", async () => {
+        const limiter = new KavitaRateLimiter("main", options);
+        await send(
+            limiter,
+            Array.from({ length: 19 }, (_, i) => api(i)),
+        );
+        expect(sleeps).toEqual([]);
+        await send(limiter, [api(20)]);
+        expect(sleeps).toHaveLength(1);
+        expect(sleeps[0]).toBeLessThanOrEqual(1);
     });
 });

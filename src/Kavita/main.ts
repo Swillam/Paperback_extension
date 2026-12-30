@@ -28,7 +28,7 @@ import {
 } from "@paperback/types";
 import { SettingsForm } from "./forms/SettingsForm";
 import { KavitaInterceptor } from "./KavitaInterceptor";
-import { KavitaRateLimiter } from "./KavitaRateLimiter";
+import { KavitaRateLimiter, RATE_LIMIT } from "./KavitaRateLimiter";
 import { ChapterProvider } from "./providers/ChapterProvider";
 import { CollectionProvider } from "./providers/CollectionProvider";
 import { DiscoverProvider } from "./providers/DiscoverProvider";
@@ -50,12 +50,9 @@ type KavitaImplementation = SettingsFormProviding &
 
 // Main extension class
 export class KavitaExtension implements KavitaImplementation {
-    // Implementation of the main rate limiter
-    mainRateLimiter = new KavitaRateLimiter("main", {
-        numberOfRequests: 15,
-        bufferInterval: 10,
-        ignoreImages: true,
-    });
+    // Kavita is the user's own server, without a limit of its own: this one only
+    // spreads the bursts, such as the home screen
+    mainRateLimiter = new KavitaRateLimiter("main", RATE_LIMIT);
 
     // Implementation of the main interceptor
     mainInterceptor = new KavitaInterceptor("main");
