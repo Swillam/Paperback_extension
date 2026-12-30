@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     chapterDate,
     chapterName,
+    inReadingOrder,
     isChapterRead,
     stripFileExtension,
 } from "../utils/chapters";
@@ -62,5 +63,40 @@ describe("isChapterRead", () => {
 
     it("never treats an empty chapter as read", () => {
         expect(isChapterRead(0, 0)).toBe(false);
+    });
+});
+
+describe("inReadingOrder", () => {
+    const NONE = "-100000";
+    const order = (...volumes: [string, string[]][]) =>
+        inReadingOrder(
+            volumes.map(([name, numbers]) => ({
+                name,
+                chapters: numbers.map((number) => ({ number })),
+            })),
+        ).map(({ volume, chapter }) => `${volume.name}/${chapter.number}`);
+
+    it("reads the chapters without a volume after the volumes", () => {
+        expect(
+            order([NONE, ["11", "12"]], ["1", [NONE]], ["2", [NONE]]),
+        ).toEqual([`1/${NONE}`, `2/${NONE}`, `${NONE}/11`, `${NONE}/12`]);
+    });
+
+    it("places a volume among the chapters by its numbers", () => {
+        expect(order([NONE, ["144", "146"]], ["2", ["145", "145"]])).toEqual([
+            `${NONE}/144`,
+            "2/145",
+            "2/145",
+            `${NONE}/146`,
+        ]);
+    });
+
+    it("keeps the volumes in order when each one starts again at 1", () => {
+        expect(order(["1", ["1", "2"]], ["2", ["1", "2"]])).toEqual([
+            "1/1",
+            "1/2",
+            "2/1",
+            "2/2",
+        ]);
     });
 });

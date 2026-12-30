@@ -9,7 +9,11 @@ import {
     SourceManga,
 } from "@paperback/types";
 import { getKavitaUrl } from "../settings";
-import type { ReadingStatus } from "../utils/chapters";
+import {
+    mainChapters,
+    unreadUpTo,
+    type ReadingStatus,
+} from "../utils/chapters";
 import { sendChecked } from "../utils/CommonUtils";
 
 // "In progress" is only offered when it is the current status: Kavita works it
@@ -26,6 +30,8 @@ const STATUS_LABELS: Record<ReadingStatus, string> = {
  */
 export class MangaProgressForm extends Form {
     private currentStatus: ReadingStatus;
+    // Chapter up to which everything must be marked as read, if any
+    private readUpTo: string | undefined;
 
     constructor(
         private sourceManga: SourceManga,
@@ -186,6 +192,7 @@ export class MangaProgressForm extends Form {
                         "handleStatusChange",
                     ),
                 }),
+                ...this.readUpToRow(),
             ]),
         );
 
@@ -236,24 +243,9 @@ export class MangaProgressForm extends Form {
             );
 
             for (const chapter of this.chapters) {
-                const isRead = this.readChapterIds.has(chapter.chapterId);
-                const readMark = isRead ? "✓ " : "";
-
-                let chapterTitle = `${readMark}`;
-
-                if (chapter.volume) {
-                    chapterTitle += `Vol ${chapter.volume} `;
-                }
-
-                chapterTitle += `Ch ${chapter.chapNum}`;
-
-                if (chapter.title) {
-                    chapterTitle += `: ${chapter.title}`;
-                }
-
                 chapterItems.push(
                     LabelRow(`chapter_${chapter.chapterId}`, {
-                        title: chapterTitle,
+                        title: this.chapterLabel(chapter),
                         subtitle: `${chapter.version || ""}`,
                     }),
                 );
@@ -274,6 +266,64 @@ export class MangaProgressForm extends Form {
         return sections;
     }
 
+    private chapterLabel(chapter: Chapter): string {
+        const readMark = this.readChapterIds.has(chapter.chapterId) ? "✓ " : "";
+        const volume = chapter.volume ? `Vol ${chapter.volume} ` : "";
+        const title = chapter.title ? `: ${chapter.title}` : "";
+        return `${readMark}${volume}Ch ${chapter.chapNum}${title}`;
+    }
+
+    // Choice of the chapter up to which to mark as read, the last one first
+    private readUpToRow(): FormItemElement<unknown>[] {
+        const chapters = mainChapters(this.chapters);
+        if (chapters.every((c) => this.readChapterIds.has(c.chapterId))) {
+            return [];
+        }
+
+        const count = this.chaptersToMark().length;
+        return [
+            SelectRow("read_up_to", {
+                title: "Mark as Read up to",
+                subtitle:
+                    this.readUpTo === undefined
+                        ? "The chapters after it are left as they are"
+                        : `${count} chapter${count === 1 ? "" : "s"} to mark as read`,
+                value: this.readUpTo === undefined ? [] : [this.readUpTo],
+                layout: "list",
+                items: chapters
+                    .map((chapter) => ({
+                        id: chapter.chapterId,
+                        title: this.chapterLabel(chapter),
+                    }))
+                    .reverse(),
+                minItemCount: 0,
+                maxItemCount: 1,
+                onValueChange: Application.Selector(
+                    MangaProgressForm.asSelf(this),
+                    "handleReadUpToChange",
+                ),
+            }),
+        ];
+    }
+
+    private chaptersToMark(): Chapter[] {
+        return this.readUpTo === undefined
+            ? []
+            : unreadUpTo(this.chapters, this.readUpTo);
+    }
+
+    /**
+     * Handles the choice of the chapter up to which to mark as read. It replaces
+     * a change of status: the two would contradict each other.
+     */
+    async handleReadUpToChange(value: string[]): Promise<void> {
+        this.readUpTo = value[0];
+        if (this.readUpTo !== undefined) {
+            this.currentStatus = this.initialStatus;
+        }
+        this.reloadForm();
+    }
+
     /**
      * Handles updating the user's reading status for the manga
      */
@@ -286,6 +336,7 @@ export class MangaProgressForm extends Form {
         if (newStatus === undefined || newStatus === this.currentStatus) return;
 
         this.currentStatus = newStatus;
+        this.readUpTo = undefined;
         this.reloadForm();
     }
 
@@ -301,6 +352,23 @@ export class MangaProgressForm extends Form {
      * Submits changes to reading status to Kavita
      */
     async formDidSubmit(): Promise<void> {
+        if (this.readUpTo !== undefined) {
+            // Kavita refuses a request that changes nothing
+            const chapterIds = this.chaptersToMark().map((chapter) =>
+                parseInt(chapter.chapterId),
+            );
+            if (chapterIds.length > 0) {
+                await this.send("mark-multiple-read", {
+                    seriesId: parseInt(this.sourceManga.mangaId),
+                    volumeIds: [],
+                    chapterIds,
+                    // Read elsewhere: not counted in the reading statistics
+                    generateReadingSession: false,
+                });
+            }
+            return;
+        }
+
         // Nothing was changed: marking the series again could only lose progress
         if (
             this.currentStatus === this.initialStatus ||
@@ -309,12 +377,17 @@ export class MangaProgressForm extends Form {
             return;
         }
 
-        const action =
-            this.currentStatus === "read" ? "mark-read" : "mark-unread";
+        await this.send(
+            this.currentStatus === "read" ? "mark-read" : "mark-unread",
+            { seriesId: this.sourceManga.mangaId },
+        );
+    }
+
+    private async send(action: string, body: object): Promise<void> {
         try {
             await sendChecked({
                 url: `${getKavitaUrl()}/Reader/${action}`,
-                body: JSON.stringify({ seriesId: this.sourceManga.mangaId }),
+                body: JSON.stringify(body),
                 method: "POST",
             });
             this.onSubmitted();
