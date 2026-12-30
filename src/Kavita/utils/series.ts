@@ -1,6 +1,6 @@
 import { getKavitaUrl } from "../settings";
 import { fetchJSON } from "./CommonUtils";
-import type { FilterGroup } from "./filters";
+import { FILTER_COMBINATION, type FilterGroup } from "./filters";
 
 // Series asked per request when a whole list is needed
 const FULL_LIST_PAGE_SIZE = 1000;
@@ -57,4 +57,19 @@ export async function fetchAllSeries(
         if (series.length < FULL_LIST_PAGE_SIZE) break;
     }
     return all;
+}
+
+/**
+ * Ids of the series satisfying one condition
+ */
+export async function fetchSeriesIdsWhere(
+    field: number,
+    comparison: number,
+    value: number,
+): Promise<Set<string>> {
+    const series = await fetchAllSeries({
+        statements: [{ comparison, field, value: `${value}` }],
+        combination: FILTER_COMBINATION.And,
+    });
+    return new Set(series.map(({ id }) => `${id}`));
 }

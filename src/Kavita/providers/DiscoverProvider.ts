@@ -27,13 +27,17 @@ import {
     SERIES_ENTITY_TYPE,
     smartFilterSectionId,
 } from "../utils/smartFilters";
+import { IconProvider } from "./IconProvider";
 import { RatingProvider } from "./RatingProvider";
 
 /**
  * Provides manga discover sections and content for the home page
  */
 export class DiscoverProvider {
-    constructor(private ratingProvider = new RatingProvider()) {}
+    constructor(
+        private ratingProvider = new RatingProvider(),
+        private iconProvider = new IconProvider(),
+    ) {}
 
     /**
      * Returns configured discover sections based on user settings
@@ -210,13 +214,14 @@ export class DiscoverProvider {
 
         const pageSize = getKavitaPageSizeNumber();
         const page = (metadata?.offset ?? 0) + 1;
-        const [series, ratingOf] = await Promise.all([
+        const [series, ratingOf, subtitleOf] = await Promise.all([
             fetchJSON<Kavita.SerieResponse[]>({
                 url: `${kavitaURL}/Series/all-v2?PageNumber=${page}&PageSize=${pageSize}`,
                 method: "POST",
                 body: JSON.stringify(decoded),
             }),
             this.ratingProvider.getRatings(),
+            this.iconProvider.getSubtitles(),
         ]);
 
         const apiKey = getKavitaApiKey();
@@ -225,6 +230,7 @@ export class DiscoverProvider {
                 type: "simpleCarouselItem",
                 mangaId: `${manga.id}`,
                 title: manga.name,
+                subtitle: subtitleOf(manga.id),
                 imageUrl: coverUrl(kavitaURL, manga.id, apiKey),
                 contentRating: ratingOf(manga.id),
             })),
@@ -266,9 +272,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const [json, ratingOf] = await Promise.all([
+        const [json, ratingOf, subtitleOf] = await Promise.all([
             fetchJSON<Kavita.SerieResponse[]>(request),
             this.ratingProvider.getRatings(),
+            this.iconProvider.getSubtitles(),
         ]);
         if (json === undefined) {
             throw new Error(`Failed to create results for ${section.title}`);
@@ -286,6 +293,7 @@ export class DiscoverProvider {
                 contentRating: ratingOf(x.id),
                 mangaId: `${x.id}`,
                 title: x.name,
+                subtitle: subtitleOf(x.id),
             })),
             metadata: nextPageMetadata(mangas.length, pageSize, page),
         };
@@ -303,9 +311,10 @@ export class DiscoverProvider {
             url: `${kavitaURL}/Series/on-deck?PageNumber=${page}&PageSize=${pageSize}`,
             method: "POST",
         };
-        const [json, ratingOf] = await Promise.all([
+        const [json, ratingOf, subtitleOf] = await Promise.all([
             fetchJSON<Kavita.SerieResponse[]>(request),
             this.ratingProvider.getRatings(),
+            this.iconProvider.getSubtitles(),
         ]);
         if (json === undefined) {
             throw new Error(`Failed to create results for ${section.title}`);
@@ -318,6 +327,8 @@ export class DiscoverProvider {
                 contentRating: ratingOf(x.id),
                 mangaId: `${x.id}`,
                 title: x.name,
+                // This kind of card has no subtitle
+                supertitle: subtitleOf(x.id),
             })),
             metadata: nextPageMetadata(json.length, pageSize, page),
         };
@@ -338,9 +349,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const [series, ratingOf] = await Promise.all([
+        const [series, ratingOf, subtitleOf] = await Promise.all([
             fetchJSON<Kavita.RecentlyUpdatedResponse[]>(chapterRequest),
             this.ratingProvider.getRatings(),
+            this.iconProvider.getSubtitles(),
         ]);
 
         const nextMetadata = nextPageMetadata(series.length, pageSize, page);
@@ -351,7 +363,7 @@ export class DiscoverProvider {
 
             const image = coverUrl(kavitaURL, mangaId, getKavitaApiKey());
             const title = serie.seriesName;
-            const subtitle = serie.title;
+            const subtitle = subtitleOf(mangaId, serie.title);
             items.push({
                 chapterId: `${serie.chapterId}`,
                 mangaId: `${mangaId}`,
@@ -396,9 +408,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const [json, ratingOf] = await Promise.all([
+        const [json, ratingOf, subtitleOf] = await Promise.all([
             fetchJSON<Kavita.SerieResponse[]>(request),
             this.ratingProvider.getRatings(),
+            this.iconProvider.getSubtitles(),
         ]);
 
         const items: DiscoverSectionItem[] = [];
@@ -409,6 +422,7 @@ export class DiscoverProvider {
             items.push({
                 mangaId: `${mangaId}`,
                 title: title,
+                subtitle: subtitleOf(mangaId),
                 imageUrl: image,
                 contentRating: ratingOf(mangaId),
                 type: "simpleCarouselItem",

@@ -11,9 +11,14 @@ import {
     getDefaultLanguage,
     getKavitaEnableRecursiveSearch,
     getKavitaPageSizeNumber,
+    getShowRatingIcons,
+    getShowStatusIcons,
     getUseAgeRatings,
+    SHOW_RATING_ICONS_KEY,
+    SHOW_STATUS_ICONS_KEY,
     USE_AGE_RATINGS_KEY,
 } from "../settings";
+import { RATING_ICON_LEGEND, STATUS_ICON_LEGEND } from "../utils/icons";
 import { LANGUAGE_OPTIONS } from "../utils/language";
 import { MAX_PAGE_SIZE } from "../utils/numbers";
 import { State } from "../utils/StateUtil";
@@ -33,6 +38,19 @@ export class SearchSettingsForm extends Form {
         this,
         USE_AGE_RATINGS_KEY,
         getUseAgeRatings(),
+        () => Application.invalidateDiscoverSections(),
+    );
+
+    private showStatusIcons = new State<boolean>(
+        this,
+        SHOW_STATUS_ICONS_KEY,
+        getShowStatusIcons(),
+        () => Application.invalidateDiscoverSections(),
+    );
+    private showRatingIcons = new State<boolean>(
+        this,
+        SHOW_RATING_ICONS_KEY,
+        getShowRatingIcons(),
         () => Application.invalidateDiscoverSections(),
     );
 
@@ -71,6 +89,26 @@ export class SearchSettingsForm extends Form {
                     onValueChange: this.defaultLanguage.selector,
                 }),
             ]),
+            Section(
+                {
+                    id: "icons",
+                    footer: "Shown with the titles in Discover and search. A series without an age rating in Kavita has no rating icon.",
+                },
+                [
+                    ToggleRow("showStatusIcons", {
+                        title: "Show Status Icons",
+                        subtitle: STATUS_ICON_LEGEND,
+                        value: this.showStatusIcons.value,
+                        onValueChange: this.showStatusIcons.selector,
+                    }),
+                    ToggleRow("showRatingIcons", {
+                        title: "Show Rating Icons",
+                        subtitle: RATING_ICON_LEGEND,
+                        value: this.showRatingIcons.value,
+                        onValueChange: this.showRatingIcons.selector,
+                    }),
+                ],
+            ),
             Section("search", [
                 ToggleRow("enableRecursiveSearch", {
                     title: "Enable Recursive Search",

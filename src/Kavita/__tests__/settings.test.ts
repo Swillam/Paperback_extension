@@ -236,6 +236,8 @@ describe("settings getters", () => {
         state["kavita_discover_order"] = ["libraries"];
         state["kavita_skip_unread"] = ["50"];
         state["kavita_default_language"] = ["fr"];
+        state["kavita_show_status_icons"] = true;
+        state["kavita_show_rating_icons"] = true;
         resetSettings();
         expect(state).toEqual({
             kavita_url: "http://kavita",

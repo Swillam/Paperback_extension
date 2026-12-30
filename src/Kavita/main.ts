@@ -32,6 +32,7 @@ import { KavitaRateLimiter, RATE_LIMIT } from "./KavitaRateLimiter";
 import { ChapterProvider } from "./providers/ChapterProvider";
 import { CollectionProvider } from "./providers/CollectionProvider";
 import { DiscoverProvider } from "./providers/DiscoverProvider";
+import { IconProvider } from "./providers/IconProvider";
 import { MangaProvider } from "./providers/MangaProvider";
 import { ProgressProvider } from "./providers/ProgressProvider";
 import { RatingProvider } from "./providers/RatingProvider";
@@ -57,8 +58,9 @@ export class KavitaExtension implements KavitaImplementation {
     // Implementation of the main interceptor
     mainInterceptor = new KavitaInterceptor("main");
 
-    // Shared, so the age ratings are only asked once
+    // Shared, so the age ratings and the icons are only asked once
     private ratingProvider: RatingProvider = new RatingProvider();
+    private iconProvider: IconProvider = new IconProvider();
     private chapterProvider: ChapterProvider = new ChapterProvider(() =>
         this.mainInterceptor.getAuthorizationString(),
     );
@@ -67,12 +69,14 @@ export class KavitaExtension implements KavitaImplementation {
     );
     private searchProvider: SearchProvider = new SearchProvider(
         this.ratingProvider,
+        this.iconProvider,
     );
     private collectionProvider: CollectionProvider = new CollectionProvider(
         this.ratingProvider,
     );
     private discoverProvider: DiscoverProvider = new DiscoverProvider(
         this.ratingProvider,
+        this.iconProvider,
     );
     private progressProvider: ProgressProvider = new ProgressProvider(
         this.chapterProvider,

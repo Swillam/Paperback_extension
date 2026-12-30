@@ -1,12 +1,8 @@
 import { ContentRating } from "@paperback/types";
 import { getKavitaApiKey, getKavitaUrl, getUseAgeRatings } from "../settings";
-import {
-    FILTER_COMBINATION,
-    FILTER_COMPARISON,
-    FILTER_FIELD,
-} from "../utils/filters";
+import { FILTER_COMPARISON, FILTER_FIELD } from "../utils/filters";
 import { ADULT_AGE_RATING, MATURE_AGE_RATING } from "../utils/rating";
-import { fetchAllSeries } from "../utils/series";
+import { fetchSeriesIdsWhere } from "../utils/series";
 import { TtlCache } from "../utils/TtlCache";
 
 const RATING_CACHE_TTL_MS = 10 * 60_000;
@@ -57,17 +53,11 @@ export class RatingProvider {
         };
     }
 
-    private async seriesRatedAtLeast(ageRating: number): Promise<Set<string>> {
-        const series = await fetchAllSeries({
-            statements: [
-                {
-                    comparison: FILTER_COMPARISON.GreaterThanEqual,
-                    field: FILTER_FIELD.ageRating,
-                    value: `${ageRating}`,
-                },
-            ],
-            combination: FILTER_COMBINATION.And,
-        });
-        return new Set(series.map((item) => `${item.id}`));
+    private seriesRatedAtLeast(ageRating: number): Promise<Set<string>> {
+        return fetchSeriesIdsWhere(
+            FILTER_FIELD.ageRating,
+            FILTER_COMPARISON.GreaterThanEqual,
+            ageRating,
+        );
     }
 }
