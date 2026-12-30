@@ -1,6 +1,12 @@
 import { BasicRateLimiter, Request } from "@paperback/types";
 import { isImageRequest } from "./utils/images";
 
+export const RATE_LIMIT = {
+    numberOfRequests: 20,
+    bufferInterval: 1,
+    ignoreImages: true,
+};
+
 /**
  * Paperback's BasicRateLimiter only lets through the images whose url ends with
  * a file extension (.png, .jpg...). Kavita's covers and pages have none

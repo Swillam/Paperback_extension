@@ -2,6 +2,10 @@
 
 Changes to the Kavita extension, newest first.
 
+## Unreleased
+
+- **Faster loading**: up to 20 requests per second to Kavita instead of 15 every 10 seconds. Opening several series in a row no longer waits up to 10 seconds.
+
 ## 1.2.0
 
 - Fix: the new chapters of a series that still had unread ones were never found. "Skip by Unread Chapters" (Updates) was on by default; it is now off, unless you chose a value yourself.
