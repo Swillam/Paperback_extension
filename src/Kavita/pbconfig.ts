@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
     name: "Kavita",
     description: "Kavita client extension for Paperback",
-    version: "1.3.1",
+    version: "1.4.0",
     icon: "icon.png",
     language: "multi",
     contentRating: ContentRating.EVERYONE,
