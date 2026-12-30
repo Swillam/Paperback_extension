@@ -2,7 +2,7 @@
 
 Changes to the Kavita extension, newest first.
 
-## Unreleased
+## 1.4.0
 
 - **Status and rating icons**, as in the MangaDex extension: "Show Status Icons" and "Show Rating Icons" (Search & Lists) add them to the titles in Discover and search. Both are off by default.
 
