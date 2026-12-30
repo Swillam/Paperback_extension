@@ -22,3 +22,14 @@ export function coverUrl(
 ): string {
     return `${baseUrl}/image/series-cover?seriesId=${seriesId}&apiKey=${apiKey}&ext=.png`;
 }
+
+/**
+ * Address of the picture of a person (see coverUrl for the extension)
+ */
+export function personCoverUrl(
+    baseUrl: string,
+    personId: number,
+    apiKey: string,
+): string {
+    return `${baseUrl}/image/person-cover?personId=${personId}&apiKey=${apiKey}&ext=.png`;
+}

@@ -127,6 +127,15 @@ describe("search form", () => {
         ).toHaveLength(4);
     });
 
+    it("has a row for the person tapped on a title page", async () => {
+        const { form, section, choose } = await open({ person: "Ann" });
+        expect(section("staff")).toMatchObject([
+            { id: "person", value: "Ann" },
+        ]);
+        await choose("person", "Bob" as never);
+        expect(form.getSearchQueryMetadata().person).toBe("Bob");
+    });
+
     it("can go back to any library, but keeps an operator", async () => {
         const { form, tap } = await open({ library: ["4"] });
         await tap("library", "Comics");

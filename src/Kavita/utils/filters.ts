@@ -6,6 +6,7 @@ export const FILTER_FIELD = {
     publicationStatus: 2,
     ageRating: 4,
     tags: 6,
+    translators: 8,
     characters: 9,
     publisher: 10,
     editor: 11,
@@ -58,6 +59,56 @@ export interface FilterPlan {
     // Conditions that every result must also satisfy, when they cannot be
     // merged in `main`: the results are intersected with this request
     required: FilterGroup | undefined;
+    // Same thing for the series of a person
+    person?: FilterGroup;
+}
+
+// Every role a person can have in a series
+const PERSON_FIELDS = [
+    FILTER_FIELD.characters,
+    FILTER_FIELD.publisher,
+    FILTER_FIELD.editor,
+    FILTER_FIELD.coverArtist,
+    FILTER_FIELD.letterer,
+    FILTER_FIELD.colorist,
+    FILTER_FIELD.inker,
+    FILTER_FIELD.penciller,
+    FILTER_FIELD.writers,
+    FILTER_FIELD.translators,
+];
+
+/**
+ * Series in which one of the people has any role
+ */
+export function personStatements(ids: number[]): Kavita.FilterStatementDto[] {
+    return ids.flatMap((id) =>
+        PERSON_FIELDS.map((field) => ({
+            comparison: FILTER_COMPARISON.Contains,
+            field,
+            value: `${id}`,
+        })),
+    );
+}
+
+/**
+ * Ids of the people with a name: the ones who have exactly this name, else the
+ * ones whose name contains it. Kavita can hold a person under several ids.
+ */
+export function findPeople(
+    people: { id: number; name: string }[],
+    name: string,
+): number[] {
+    const normalize = (text: string) => text.trim().toLowerCase();
+    const wanted = normalize(name);
+    const matching = (test: (candidate: string) => boolean) => [
+        ...new Set(
+            people.filter((p) => test(normalize(p.name))).map(({ id }) => id),
+        ),
+    ];
+    const exact = matching((candidate) => candidate === wanted);
+    return exact.length > 0
+        ? exact
+        : matching((candidate) => candidate.includes(wanted));
 }
 
 // Genres, people or tags chosen in the search form, by id
@@ -71,6 +122,8 @@ export interface KavitaSearchMetadata extends JSONObject {
     library?: string[];
     status?: string[];
     readState?: string[];
+    // Name of someone who worked on the series
+    person?: string;
     includeOperator?: string[];
     excludeOperator?: string[];
     tags?: Record<string, TagChoices>;

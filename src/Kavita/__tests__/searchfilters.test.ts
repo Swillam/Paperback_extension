@@ -12,6 +12,9 @@ interface Statement {
 let byName: number[];
 let byGenre: number[];
 let byStatus: number[];
+let byPerson: number[];
+// Ids of the people asked for
+let askedPeople: string[];
 
 const page = (ids: number[], url: string) => {
     const number = parseInt(/PageNumber=(\d+)/.exec(url)?.[1] ?? "1");
@@ -25,6 +28,8 @@ beforeEach(() => {
     byName = [];
     byGenre = [];
     byStatus = [];
+    byPerson = [];
+    askedPeople = [];
     vi.stubGlobal("Application", {
         getState: (key: string) =>
             ({
@@ -39,14 +44,24 @@ beforeEach(() => {
                 const { statements } = JSON.parse(request.body ?? "{}") as {
                     statements: Statement[];
                 };
+                if (statements[0]?.field === 9) {
+                    askedPeople = [...new Set(statements.map((s) => s.value))];
+                }
                 const lists: Record<number, number[]> = {
                     1: byName,
                     2: byStatus,
+                    9: byPerson,
                     18: byGenre,
                 };
                 payload = page(lists[statements[0]?.field] ?? [], request.url);
             } else if (request.url.includes("/Metadata/genres")) {
                 payload = [{ id: 25, title: "Slice of Life" }];
+            } else if (request.url.includes("/Metadata/people")) {
+                payload = [
+                    { id: 1, name: "Ann" },
+                    { id: 2, name: "Ann Other" },
+                    { id: 9, name: "Ann" },
+                ];
             } else if (request.url.includes("/Metadata/tags")) {
                 payload = [{ id: 3, title: "School" }];
             }
@@ -135,5 +150,34 @@ describe("genres and tags in Discover", () => {
             [{ comparison: 5, field: 18, value: "25" }],
             [{ comparison: 5, field: 6, value: "3" }],
         ]);
+    });
+});
+
+describe("search for a person", () => {
+    it("asks for every id of the name, whatever the case", async () => {
+        byPerson = range(1, 12);
+        const pages = await search("", { person: " ann " });
+        expect(pages.flat()).toEqual(range(1, 12));
+        expect(askedPeople).toEqual(["1", "9"]);
+    });
+
+    it("accepts a part of the name", async () => {
+        byPerson = [4];
+        expect(await search("", { person: "other" })).toEqual([[4]]);
+        expect(askedPeople).toEqual(["2"]);
+    });
+
+    it("goes with the other choices and with a title", async () => {
+        byPerson = [2, 3];
+        byStatus = [1, 2];
+        byName = [2, 3, 4];
+        expect(await search("", { ...status, person: "Ann" })).toEqual([[2]]);
+        expect(await search("S", { person: "Ann" })).toEqual([[2, 3]]);
+    });
+
+    it("finds nothing for someone unknown, instead of everything", async () => {
+        byName = [1];
+        expect(await search("", { person: "Nobody" })).toEqual([[]]);
+        expect(await search("S", { person: "Nobody" })).toEqual([[]]);
     });
 });

@@ -17,6 +17,8 @@ import {
     FILTER_COMBINATION,
     FILTER_COMPARISON,
     FILTER_FIELD,
+    findPeople,
+    personStatements,
     searchTagId,
     type FilterPlan,
     type KavitaSearchQuery,
@@ -124,7 +126,9 @@ export class SearchProvider {
         const sort = kavitaSortFor(sortingOption?.id);
         const pageSize = getKavitaPageSizeNumber();
         const page = pageFromMetadata(metadata);
-        const plan = buildFilterPlan(query);
+        const plan = await this.planFor(query);
+        // The person asked for is unknown: nothing to look for
+        if (!plan) return { items: [], metadata: undefined };
 
         if (typeof query.title === "string" && query.title !== "") {
             let found = await this.findSeriesByTitle(query.title, sort);
@@ -170,6 +174,31 @@ export class SearchProvider {
     }
 
     /**
+     * Requests to run for the choices of the search form, undefined when they
+     * ask for a person Kavita does not know
+     */
+    private async planFor(
+        query: KavitaSearchQuery,
+    ): Promise<FilterPlan | undefined> {
+        const plan = buildFilterPlan(query);
+        const name = query.metadata?.person?.trim();
+        if (!name) return plan;
+
+        const people = await fetchJSON<Kavita.Contributor[]>({
+            url: `${getKavitaUrl()}/Metadata/people`,
+            method: "GET",
+        });
+        const ids = findPeople(people, name);
+        if (ids.length === 0) return undefined;
+
+        const person = {
+            statements: personStatements(ids),
+            combination: FILTER_COMBINATION.Or,
+        };
+        return plan.main ? { ...plan, person } : { ...plan, main: person };
+    }
+
+    /**
      * Conditions of a plan that Kavita cannot combine with the main request:
      * the series to remove, and the ones that must also match
      */
@@ -178,12 +207,16 @@ export class SearchProvider {
     ): Promise<(seriesId: number) => boolean> {
         const idsOf = async (group: FilterPlan["main"]) =>
             group ? seriesIds(await fetchAllSeries(group)) : undefined;
-        const [excluded, required] = await Promise.all([
+        const [excluded, required, person] = await Promise.all([
             idsOf(plan.excluded),
             idsOf(plan.required),
+            idsOf(plan.person),
         ]);
 
-        return (id) => !excluded?.has(id) && (required?.has(id) ?? true);
+        return (id) =>
+            !excluded?.has(id) &&
+            (required?.has(id) ?? true) &&
+            (person?.has(id) ?? true);
     }
 
     private async toItems(series: FoundSeries[]): Promise<SearchResultItem[]> {
@@ -271,9 +304,7 @@ export class SearchProvider {
         ];
 
         return [
-            ...ids(result?.persons).map((id) =>
-                this.createSearchQuery(`${id}`),
-            ),
+            ...ids(result?.persons).map((id) => personStatements([id])),
             ...ids(result?.genres).map(contains(FILTER_FIELD.genres)),
             ...ids(result?.tags).map(contains(FILTER_FIELD.tags)),
         ];
@@ -305,32 +336,5 @@ export class SearchProvider {
             console.log(`Name search failed: ${String(error)}`);
             return [];
         }
-    }
-
-    /**
-     * Creates filter statements for person-based recursive search
-     */
-    createSearchQuery(value: string): Kavita.FilterStatementDto[] {
-        const searchQuery: Kavita.FilterStatementDto[] = [];
-        const personFields = [
-            FILTER_FIELD.characters,
-            FILTER_FIELD.publisher,
-            FILTER_FIELD.editor,
-            FILTER_FIELD.coverArtist,
-            FILTER_FIELD.letterer,
-            FILTER_FIELD.colorist,
-            FILTER_FIELD.inker,
-            FILTER_FIELD.penciller,
-            FILTER_FIELD.writers,
-        ];
-
-        for (const field of personFields) {
-            searchQuery.push({
-                comparison: FILTER_COMPARISON.Contains,
-                field: field,
-                value: value,
-            });
-        }
-        return searchQuery;
     }
 }

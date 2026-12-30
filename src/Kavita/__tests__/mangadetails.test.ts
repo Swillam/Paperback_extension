@@ -134,4 +134,57 @@ describe("series page", () => {
             expect(info.isWebtoon).toBe(false);
         });
     });
+
+    describe("extra sections", () => {
+        const person = (id: number, name: string) => ({ id, name });
+
+        it("has none without staff or related series", async () => {
+            expect((await details()).extras).toEqual([]);
+        });
+
+        it("lists each person once, with every role", async () => {
+            answers["/Series/metadata"] = {
+                ...(answers["/Series/metadata"] as object),
+                writers: [person(1, "Ann"), person(2, "Bob")],
+                // the same person, under another id
+                coverArtists: [person(9, "Ann")],
+            };
+            const [staff, ...others] = (await details()).extras ?? [];
+            expect(others).toEqual([]);
+            expect(staff).toMatchObject({
+                type: "staff",
+                id: "person",
+                items: [
+                    {
+                        id: "Ann",
+                        staff: {
+                            title: "Ann",
+                            subtitle: "Writer, Cover Artist",
+                            imageUrl:
+                                "http://kavita/api/image/person-cover?personId=1&apiKey=key&ext=.png",
+                        },
+                    },
+                    { id: "Bob", staff: { subtitle: "Writer" } },
+                ],
+            });
+        });
+
+        it("lists each related series once", async () => {
+            answers["/Series/all-related"] = {
+                sourceSeriesId: 7,
+                sequels: [person(8, "Next")],
+                others: [person(8, "Next"), person(5, "Else")],
+                spinOffs: null,
+            };
+            expect((await details()).extras).toMatchObject([
+                {
+                    type: "relation",
+                    items: [
+                        { id: "8", title: "Next", subtitle: "Sequel" },
+                        { id: "5", title: "Else", subtitle: "Other" },
+                    ],
+                },
+            ]);
+        });
+    });
 });
