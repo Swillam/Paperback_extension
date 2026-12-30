@@ -57,10 +57,11 @@ describe("collection pagination", () => {
 
     it("reads every page of Want to Read", async () => {
         total = 250;
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection(
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
                 collection("want-to-read"),
-            );
+            ])
+        )[0].items;
         expect(mangas).toHaveLength(250);
         // 100 + 100 + 50: the short page ends the loop, no extra request
         expect(sent).toHaveLength(3);
@@ -69,40 +70,44 @@ describe("collection pagination", () => {
 
     it("reads every page of a Kavita collection", async () => {
         total = 101;
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection(
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
                 collection("collection-3"),
-            );
+            ])
+        )[0].items;
         expect(mangas).toHaveLength(101);
         expect(sent).toHaveLength(2);
     });
 
     it("needs one more request when the last page is exactly full", async () => {
         total = 200;
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection(
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
                 collection("want-to-read"),
-            );
+            ])
+        )[0].items;
         expect(mangas).toHaveLength(200);
         // pages 1 and 2 are full, page 3 is empty and ends the loop
         expect(sent).toHaveLength(3);
     });
 
     it("handles an empty collection with a single request", async () => {
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection(
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
                 collection("want-to-read"),
-            );
+            ])
+        )[0].items;
         expect(mangas).toEqual([]);
         expect(sent).toHaveLength(1);
     });
 
     it("stops at 50 pages even if the server never ends", async () => {
         total = 1_000_000;
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection(
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
                 collection("want-to-read"),
-            );
+            ])
+        )[0].items;
         expect(sent).toHaveLength(50);
         expect(mangas).toHaveLength(5000);
     });
@@ -166,7 +171,7 @@ describe("discover paging", () => {
                 JSON.parse(JSON.stringify(page.metadata ?? null)),
             ).toStrictEqual(page.metadata ?? null);
             if (!page.metadata) break;
-            metadata = page.metadata;
+            metadata = page.metadata as Kavita.Metadata;
         }
         // 40 + 40 + 10
         expect(ids).toHaveLength(90);

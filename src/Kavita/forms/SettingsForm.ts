@@ -24,7 +24,7 @@ export class SettingsForm extends Form {
         this.reloadForm();
     }
 
-    override getSections(): FormSectionElement[] {
+    override getSections(): FormSectionElement<unknown>[] {
         return [
             Section("settings", [
                 NavigationRow("server", {

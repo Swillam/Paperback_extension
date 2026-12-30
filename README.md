@@ -31,6 +31,8 @@ Add this repository to Paperback by visiting the [installation page][installatio
 
 ## Development
 
+Node.js 24 or newer is needed.
+
 ```bash
 npm ci
 npm run dev    # serve the extensions with live reload

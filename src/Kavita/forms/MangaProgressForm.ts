@@ -42,9 +42,7 @@ export class MangaProgressForm extends Form {
 
     // Shows the Submit and Cancel buttons: without them Paperback never calls
     // formDidSubmit, and the chosen status was not sent
-    override get requiresExplicitSubmission(): boolean {
-        return true;
-    }
+    override readonly requiresExplicitSubmission = true;
 
     /**
      * Helper to determine if text will be too long for UI layout
@@ -72,7 +70,7 @@ export class MangaProgressForm extends Form {
         return form;
     }
 
-    getSections(): FormSectionElement[] {
+    getSections(): FormSectionElement<unknown>[] {
         const tagRows: FormItemElement<unknown>[] = [];
         if (this.sourceManga.mangaInfo.tagGroups?.length) {
             for (const tagGroup of this.sourceManga.mangaInfo.tagGroups) {
@@ -89,7 +87,7 @@ export class MangaProgressForm extends Form {
             }
         }
 
-        const sections: FormSectionElement[] = [
+        const sections: FormSectionElement<unknown>[] = [
             Section("manga_info", [
                 this.isTextTooLong(
                     "Title",
@@ -179,7 +177,8 @@ export class MangaProgressForm extends Form {
                     title: "Change Status",
                     subtitle: STATUS_LABELS[this.currentStatus],
                     value: [this.currentStatus],
-                    options: this.statusOptions(),
+                    layout: "list",
+                    items: this.statusOptions(),
                     minItemCount: 1,
                     maxItemCount: 1,
                     onValueChange: Application.Selector(

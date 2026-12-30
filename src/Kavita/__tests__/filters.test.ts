@@ -1,4 +1,3 @@
-import type { SearchQuery } from "@paperback/types";
 import { describe, expect, it } from "vitest";
 import {
     buildFilterPlan,
@@ -8,21 +7,24 @@ import {
     FILTER_FIELD,
     parseConstraints,
     parseFilters,
+    type KavitaSearchMetadata,
+    type KavitaSearchQuery,
 } from "../utils/filters";
 
-function query(filters: unknown[]): SearchQuery {
-    return { title: "", filters } as unknown as SearchQuery;
-}
+const query = (metadata: KavitaSearchMetadata): KavitaSearchQuery => ({
+    title: "",
+    metadata,
+});
 
 function genres(
     values: Record<string, "included" | "excluded">,
     operators: { include?: "AND" | "OR"; exclude?: "AND" | "OR" } = {},
-): SearchQuery {
-    return query([
-        { id: "includeOperator", value: operators.include ?? "AND" },
-        { id: "excludeOperator", value: operators.exclude ?? "OR" },
-        { id: "tags-genres", value: values },
-    ]);
+): KavitaSearchQuery {
+    return query({
+        includeOperator: [operators.include ?? "AND"],
+        excludeOperator: [operators.exclude ?? "OR"],
+        tags: { genres: values },
+    });
 }
 
 const stmt = (
@@ -55,7 +57,7 @@ describe("extractTagId", () => {
 
 describe("parseFilters", () => {
     it("returns defaults without filters", () => {
-        const result = parseFilters({ title: "" } as unknown as SearchQuery);
+        const result = parseFilters({ title: "" });
         expect(result.include).toEqual([]);
         expect(result.exclude).toEqual([]);
         expect(result.includeCombination).toBe(FILTER_COMBINATION.And);
@@ -75,10 +77,12 @@ describe("parseFilters", () => {
 
     it("maps each tag section to its Kavita field", () => {
         const result = parseFilters(
-            query([
-                { id: "tags-people", value: { "people-9:Oda": "included" } },
-                { id: "tags-tags", value: { "tags-3:Pirates": "included" } },
-            ]),
+            query({
+                tags: {
+                    people: { "people-9:Oda": "included" },
+                    tags: { "tags-3:Pirates": "included" },
+                },
+            }),
         );
         expect(result.include.map((s) => s.field)).toEqual([
             FILTER_FIELD.writers,
@@ -96,13 +100,12 @@ describe("parseFilters", () => {
 
     it("accepts discover tags ('id:title') and ignores unusable ones", () => {
         const result = parseFilters(
-            query([
-                {
-                    id: "tags-genres",
-                    value: { "25:Fantasy": "included", Plain: "included" },
+            query({
+                tags: {
+                    genres: { "25:Fantasy": "included", Plain: "included" },
+                    other: { "1:x": "included" },
                 },
-                { id: "something-else", value: { "1:x": "included" } },
-            ]),
+            }),
         );
         expect(result.include).toEqual([
             stmt(FILTER_COMPARISON.Contains, "25"),
@@ -227,23 +230,25 @@ describe("buildFilterPlan", () => {
 });
 
 describe("parseConstraints", () => {
-    const dropdowns = (values: Record<string, string>): SearchQuery =>
-        query(Object.entries(values).map(([id, value]) => ({ id, value })));
-
-    it("ignores 'any' and unknown values", () => {
-        expect(
-            parseConstraints(
-                dropdowns({ library: "any", status: "any", readState: "any" }),
+    const choices = (values: Record<string, string>): KavitaSearchQuery =>
+        query(
+            Object.fromEntries(
+                Object.entries(values).map(([id, value]) => [id, [value]]),
             ),
+        );
+
+    it("ignores empty and unknown values", () => {
+        expect(
+            parseConstraints(query({ library: [], status: [], readState: [] })),
         ).toEqual([]);
         expect(
-            parseConstraints(dropdowns({ library: "abc", readState: "x" })),
+            parseConstraints(choices({ library: "abc", readState: "x" })),
         ).toEqual([]);
     });
 
     it("builds library and status statements", () => {
         expect(
-            parseConstraints(dropdowns({ library: "2", status: "2" })),
+            parseConstraints(choices({ library: "2", status: "2" })),
         ).toEqual([
             {
                 comparison: FILTER_COMPARISON.Equal,
@@ -264,21 +269,21 @@ describe("parseConstraints", () => {
             field: FILTER_FIELD.readProgress,
             value,
         });
-        expect(parseConstraints(dropdowns({ readState: "unread" }))).toEqual([
+        expect(parseConstraints(choices({ readState: "unread" }))).toEqual([
             progress(FILTER_COMPARISON.Equal, "0"),
         ]);
-        expect(parseConstraints(dropdowns({ readState: "reading" }))).toEqual([
+        expect(parseConstraints(choices({ readState: "reading" }))).toEqual([
             progress(FILTER_COMPARISON.GreaterThan, "0"),
             progress(FILTER_COMPARISON.LessThan, "100"),
         ]);
-        expect(parseConstraints(dropdowns({ readState: "read" }))).toEqual([
+        expect(parseConstraints(choices({ readState: "read" }))).toEqual([
             progress(FILTER_COMPARISON.Equal, "100"),
         ]);
     });
 });
 
 describe("buildFilterPlan with dropdown constraints", () => {
-    const library = { id: "library", value: "2" };
+    const library = { library: ["2"] };
     const libraryStatement = {
         comparison: FILTER_COMPARISON.Equal,
         field: FILTER_FIELD.libraries,
@@ -286,7 +291,7 @@ describe("buildFilterPlan with dropdown constraints", () => {
     };
 
     it("runs the constraints alone when no tag is selected", () => {
-        const plan = buildFilterPlan(query([library]));
+        const plan = buildFilterPlan(query(library));
         expect(plan.main).toEqual({
             statements: [libraryStatement],
             combination: FILTER_COMBINATION.And,
@@ -296,10 +301,10 @@ describe("buildFilterPlan with dropdown constraints", () => {
 
     it("merges them in an ANDed request", () => {
         const plan = buildFilterPlan(
-            query([
-                library,
-                { id: "tags-genres", value: { "genres-1:A": "included" } },
-            ]),
+            query({
+                ...library,
+                tags: { genres: { "genres-1:A": "included" } },
+            }),
         );
         expect(plan.main?.combination).toBe(FILTER_COMBINATION.And);
         expect(plan.main?.statements).toContainEqual(libraryStatement);
@@ -309,17 +314,16 @@ describe("buildFilterPlan with dropdown constraints", () => {
 
     it("keeps them apart when the includes are ORed", () => {
         const plan = buildFilterPlan(
-            query([
-                library,
-                { id: "includeOperator", value: "OR" },
-                {
-                    id: "tags-genres",
-                    value: {
+            query({
+                ...library,
+                includeOperator: ["OR"],
+                tags: {
+                    genres: {
                         "genres-1:A": "included",
                         "genres-2:B": "included",
                     },
                 },
-            ]),
+            }),
         );
         expect(plan.main?.combination).toBe(FILTER_COMBINATION.Or);
         expect(plan.main?.statements).toHaveLength(2);

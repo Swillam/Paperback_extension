@@ -1,11 +1,10 @@
 import {
     PagedResults,
-    SearchFilter,
-    SearchQuery,
     SearchResultItem,
     SortingOption,
     TagSection,
 } from "@paperback/types";
+import { KavitaSearchForm } from "../forms/KavitaSearchForm";
 import {
     getKavitaApiKey,
     getKavitaEnableRecursiveSearch,
@@ -14,15 +13,13 @@ import {
 } from "../settings";
 import { fetchJSON } from "../utils/CommonUtils";
 import {
-    ANY_VALUE,
     buildFilterPlan,
     FILTER_COMBINATION,
     FILTER_COMPARISON,
     FILTER_FIELD,
-    PUBLICATION_STATUS_OPTIONS,
-    READ_STATE_OPTIONS,
     searchTagId,
     type FilterPlan,
+    type KavitaSearchQuery,
 } from "../utils/filters";
 import { coverUrl } from "../utils/images";
 import { fetchReadableLibraries } from "../utils/libraries";
@@ -49,13 +46,6 @@ function seriesIds(series: FoundSeries[]): Set<number> {
  */
 export class SearchProvider {
     constructor(private ratingProvider = new RatingProvider()) {}
-
-    /**
-     * Returns tag sections for manga search filters
-     */
-    async getSearchTags(): Promise<TagSection[]> {
-        return this.fetchTagSections(await fetchReadableLibraries());
-    }
 
     private async fetchTagSections(
         libraries: Kavita.AllLibraries,
@@ -104,80 +94,19 @@ export class SearchProvider {
     }
 
     /**
-     * Builds search filter UI components
+     * Form of the search filters, showing the choices of the current search
      */
-    async getSearchFilters(): Promise<SearchFilter[]> {
-        const filters: SearchFilter[] = [];
-
+    async getAdvancedSearchForm(
+        query: KavitaSearchQuery,
+    ): Promise<KavitaSearchForm> {
         const libraries = await fetchReadableLibraries();
-        filters.push({
-            id: "library",
-            type: "dropdown",
-            options: [
-                { id: ANY_VALUE, value: "Any" },
-                ...libraries.map((library) => ({
-                    id: `${library.id}`,
-                    value: library.name,
-                })),
-            ],
-            value: ANY_VALUE,
-            title: "Library",
-        });
-        filters.push({
-            id: "status",
-            type: "dropdown",
-            options: [
-                { id: ANY_VALUE, value: "Any" },
-                ...PUBLICATION_STATUS_OPTIONS,
-            ],
-            value: ANY_VALUE,
-            title: "Publication Status",
-        });
-        filters.push({
-            id: "readState",
-            type: "dropdown",
-            options: [{ id: ANY_VALUE, value: "Any" }, ...READ_STATE_OPTIONS],
-            value: ANY_VALUE,
-            title: "Read State",
-        });
+        const tagSections = await this.fetchTagSections(libraries);
 
-        filters.push({
-            id: "includeOperator",
-            type: "dropdown",
-            options: [
-                { id: "AND", value: "AND" },
-                { id: "OR", value: "OR" },
-            ],
-            value: "AND",
-            title: "Include Operator",
-        });
-
-        filters.push({
-            id: "excludeOperator",
-            type: "dropdown",
-            options: [
-                { id: "AND", value: "AND" },
-                { id: "OR", value: "OR" },
-            ],
-            value: "OR",
-            title: "Exclude Operator",
-        });
-
-        const tags = await this.fetchTagSections(libraries);
-        for (const tag of tags) {
-            filters.push({
-                type: "multiselect",
-                options: tag.tags.map((x) => ({ id: x.id, value: x.title })),
-                id: "tags-" + tag.id,
-                allowExclusion: true,
-                title: tag.title,
-                value: {},
-                allowEmptySelection: true,
-                maximum: undefined,
-            });
-        }
-
-        return filters;
+        return new KavitaSearchForm(
+            query.metadata ?? {},
+            libraries.map(({ id, name }) => ({ id: `${id}`, title: name })),
+            tagSections,
+        );
     }
 
     async getSortingOptions(): Promise<SortingOption[]> {
@@ -188,7 +117,7 @@ export class SearchProvider {
      * Executes manga search with filters and returns results
      */
     async getSearchResults(
-        query: SearchQuery,
+        query: KavitaSearchQuery,
         metadata: Kavita.Metadata | undefined,
         sortingOption?: SortingOption,
     ): Promise<PagedResults<SearchResultItem>> {

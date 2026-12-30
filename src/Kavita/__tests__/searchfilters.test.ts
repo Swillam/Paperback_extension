@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiscoverProvider } from "../providers/DiscoverProvider";
 import { SearchProvider } from "../providers/SearchProvider";
-import { parseFilters } from "../utils/filters";
+import { parseFilters, type KavitaSearchMetadata } from "../utils/filters";
 
 interface Statement {
     field: number;
@@ -62,18 +62,20 @@ afterEach(() => {
 
 const range = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const genre = {
-    id: "tags-genres",
-    value: { "genres-25:Slice_of_Life": "included" },
+const genre: KavitaSearchMetadata = {
+    tags: { genres: { "genres-25:Slice_of_Life": "included" } },
 };
-const status = { id: "status", value: "2" };
+const status: KavitaSearchMetadata = { status: ["2"] };
 
-async function search(title: string, filters: unknown[]): Promise<number[][]> {
+async function search(
+    title: string,
+    filters?: KavitaSearchMetadata,
+): Promise<number[][]> {
     const pages: number[][] = [];
     let metadata: Kavita.Metadata | undefined;
     do {
         const result = await new SearchProvider().getSearchResults(
-            { title, filters } as never,
+            { title, metadata: filters },
             metadata,
         );
         pages.push(result.items.map((item) => Number(item.mangaId)));
@@ -85,18 +87,18 @@ async function search(title: string, filters: unknown[]): Promise<number[][]> {
 describe("search with a title and filters", () => {
     it("finds nothing when no series has the title", async () => {
         byGenre = range(1, 5);
-        expect(await search("zzz", [genre])).toEqual([[]]);
+        expect(await search("zzz", genre)).toEqual([[]]);
     });
 
     it("finds nothing when no series satisfies the filter", async () => {
         byName = range(1, 5);
-        expect(await search("S", [status])).toEqual([[]]);
+        expect(await search("S", status)).toEqual([[]]);
     });
 
     it("keeps the series that satisfy both, on full pages", async () => {
         byName = range(20, 45);
         byGenre = range(1, 40);
-        const pages = await search("S", [genre]);
+        const pages = await search("S", genre);
         expect(pages.map((ids) => ids.length)).toEqual([10, 10, 1]);
         expect(pages.flat()).toEqual(range(20, 40));
     });
@@ -104,12 +106,12 @@ describe("search with a title and filters", () => {
     it("is not limited to 1000 series", async () => {
         byName = [2500];
         byGenre = range(1, 2600);
-        expect(await search("S", [genre])).toEqual([[2500]]);
+        expect(await search("S", genre)).toEqual([[2500]]);
     });
 
     it("does not announce an empty last page", async () => {
         byName = range(1, 10);
-        expect(await search("S", [])).toEqual([range(1, 10)]);
+        expect(await search("S")).toEqual([range(1, 10)]);
     });
 });
 

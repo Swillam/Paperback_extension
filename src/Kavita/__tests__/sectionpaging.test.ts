@@ -190,7 +190,7 @@ describe("Discover sections load page after page", () => {
 });
 
 describe("title search", () => {
-    const query = { title: "Name", filters: [] } as never;
+    const query = { title: "Name" } as never;
 
     it("is not limited to the 15 series of Search/search", async () => {
         searchSeries = Array.from({ length: 15 }, (_, i) => ({
@@ -261,7 +261,7 @@ describe("filtered search and browsing", () => {
         total = 34;
         const query = {
             title: "",
-            filters: [{ id: "library", value: "1" }],
+            metadata: { library: ["1"] },
         } as never;
 
         const all: string[] = [];
@@ -285,7 +285,7 @@ describe("filtered search and browsing", () => {
 
     it("browses the whole library with an empty search", async () => {
         total = 25;
-        const query = { title: "", filters: [] } as never;
+        const query = { title: "" } as never;
         const first = await new SearchProvider().getSearchResults(
             query,
             undefined,

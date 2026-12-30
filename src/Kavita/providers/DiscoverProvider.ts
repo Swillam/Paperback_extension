@@ -106,14 +106,13 @@ export class DiscoverProvider {
                     type: "genresCarouselItem",
                     searchQuery: {
                         title: "",
-                        filters: [
-                            {
-                                id: `tags-${group}`,
-                                value: {
+                        metadata: {
+                            tags: {
+                                [group]: {
                                     [searchTagId(group, id, title)]: "included",
                                 },
                             },
-                        ],
+                        },
                     },
                     name: title,
                 }));

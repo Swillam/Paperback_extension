@@ -103,18 +103,21 @@ describe("age ratings in the lists", () => {
 
     it("rates the search results", async () => {
         const result = await new SearchProvider().getSearchResults(
-            { title: "", filters: [] },
+            { title: "" },
             undefined,
         );
         expect(ratings(result.items)).toEqual(EXPECTED);
     });
 
     it("rates the library collections", async () => {
-        const mangas =
-            await new CollectionProvider().getSourceMangaInManagedCollection({
-                id: "want-to-read",
-                title: "x",
-            });
+        const mangas = (
+            await new CollectionProvider().getManagedCollectionItems([
+                {
+                    id: "want-to-read",
+                    title: "x",
+                },
+            ])
+        )[0].items;
         expect(ratings(mangas.map((m) => m.mangaInfo))).toEqual(EXPECTED);
     });
 
