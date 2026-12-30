@@ -34,6 +34,7 @@ import { CollectionProvider } from "./providers/CollectionProvider";
 import { DiscoverProvider } from "./providers/DiscoverProvider";
 import { MangaProvider } from "./providers/MangaProvider";
 import { ProgressProvider } from "./providers/ProgressProvider";
+import { RatingProvider } from "./providers/RatingProvider";
 import { SearchProvider } from "./providers/SearchProvider";
 
 // Should match the capabilities which you defined in pbconfig.ts
@@ -58,11 +59,19 @@ export class KavitaExtension implements KavitaImplementation {
     // Implementation of the main interceptor
     mainInterceptor = new KavitaInterceptor("main");
 
+    // Shared, so the age ratings are only asked once
+    private ratingProvider: RatingProvider = new RatingProvider();
     private mangaProvider: MangaProvider = new MangaProvider();
     private chapterProvider: ChapterProvider = new ChapterProvider();
-    private searchProvider: SearchProvider = new SearchProvider();
-    private collectionProvider: CollectionProvider = new CollectionProvider();
-    private discoverProvider: DiscoverProvider = new DiscoverProvider();
+    private searchProvider: SearchProvider = new SearchProvider(
+        this.ratingProvider,
+    );
+    private collectionProvider: CollectionProvider = new CollectionProvider(
+        this.ratingProvider,
+    );
+    private discoverProvider: DiscoverProvider = new DiscoverProvider(
+        this.ratingProvider,
+    );
     private progressProvider: ProgressProvider = new ProgressProvider(
         this.chapterProvider,
     );

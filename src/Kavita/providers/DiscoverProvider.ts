@@ -4,8 +4,6 @@ import {
     DiscoverSectionType,
     PagedResults,
     Request,
-    Tag,
-    TagSection,
 } from "@paperback/types";
 import {
     getDiscoverOrder,
@@ -19,20 +17,24 @@ import {
     FILTER_COMBINATION,
     FILTER_COMPARISON,
     FILTER_FIELD,
+    searchTagId,
 } from "../utils/filters";
 import { coverUrl } from "../utils/images";
+import { fetchReadableLibraries } from "../utils/libraries";
 import { nextPageMetadata, pageFromMetadata } from "../utils/paging";
-import { LIST_CONTENT_RATING } from "../utils/rating";
 import {
     parseSmartFilterSectionId,
     SERIES_ENTITY_TYPE,
     smartFilterSectionId,
 } from "../utils/smartFilters";
+import { RatingProvider } from "./RatingProvider";
 
 /**
  * Provides manga discover sections and content for the home page
  */
 export class DiscoverProvider {
+    constructor(private ratingProvider = new RatingProvider()) {}
+
     /**
      * Returns configured discover sections based on user settings
      */
@@ -55,121 +57,69 @@ export class DiscoverProvider {
             },
             tag_sections: {
                 id: "tag_sections",
-                title: "Tag Sections",
+                title: "Genres & Tags",
                 type: DiscoverSectionType.genres,
             },
         };
 
-        const sections: DiscoverSection[] = [];
-
         // The groups come in the order chosen in the settings
-        for (const group of getDiscoverOrder()) {
-            if (!isDiscoverSectionEnabled(group)) continue;
-
-            if (group === "libraries") {
-                sections.push(...(await this.getLibrarySections()));
-            } else if (group === "smart_filters") {
-                sections.push(...(await this.getSmartFilterSections()));
-            } else if (builtIn[group]) {
-                sections.push(builtIn[group]);
-            }
-        }
-
-        return sections;
+        const groups = await Promise.all(
+            getDiscoverOrder()
+                .filter(isDiscoverSectionEnabled)
+                .map(async (group) => {
+                    if (group === "libraries")
+                        return await this.getLibrarySections();
+                    if (group === "smart_filters") {
+                        return await this.getSmartFilterSections();
+                    }
+                    return builtIn[group] ? [builtIn[group]] : [];
+                }),
+        );
+        return groups.flat();
     }
 
     /**
      * One carousel per library (book libraries are not supported)
      */
     private async getLibrarySections(): Promise<DiscoverSection[]> {
-        const libraries = await fetchJSON<Kavita.AllLibraries>({
-            url: `${getKavitaUrl()}/Library/libraries`,
-            method: "GET",
-        });
-
-        return libraries
-            .filter((library) => library.type !== 2)
-            .map((library) => ({
-                id: `${library.id}`,
-                title: library.name,
-                type: DiscoverSectionType.prominentCarousel,
-            }));
+        const libraries = await fetchReadableLibraries();
+        return libraries.map((library) => ({
+            id: `${library.id}`,
+            title: library.name,
+            type: DiscoverSectionType.prominentCarousel,
+        }));
     }
 
     /**
-     * Creates tag sections from available manga tags
+     * Genres, then tags: each opens a search filtered on it
      */
-    getTagSections(): DiscoverSection[] {
-        const sections: DiscoverSection[] = [];
-        const allTags = ["genres", "people", "tags"];
-        for (const tag of allTags) {
-            sections.push({
-                id: tag,
-                title: tag.charAt(0).toUpperCase() + tag.slice(1),
-                type: DiscoverSectionType.genres,
-            });
-        }
-
-        return sections;
-    }
-
-    /**
-     * Gets items for tag-based discover sections
-     */
-    async getTags(
-        section: DiscoverSection,
-    ): Promise<PagedResults<DiscoverSectionItem>> {
-        const sections: Record<string, TagSection> = {};
-        const allTags = ["genres", "people", "tags"];
-        for (const tag of allTags) {
-            if (sections[tag] == null) {
-                sections[tag] = {
-                    id: tag,
-                    title: tag.charAt(0).toUpperCase() + tag.slice(1),
-                    tags: [],
-                };
-            }
-            const request = {
-                url: `${getKavitaUrl()}/Metadata/${tag}`,
-                method: "GET",
-            };
-
-            const json: Tag[] = [];
-            if (tag === "people") {
-                const result = await fetchJSON<Kavita.Contributor[]>(request);
-                json.push(
-                    ...result.map((x) => ({
-                        id: `${x.id}`,
-                        title: x.name,
-                    })),
-                );
-            } else {
-                const result = await fetchJSON<Tag[]>(request);
-                json.push(...result);
-            }
-
-            sections[tag].tags = [...(sections[tag]?.tags ?? []), ...json];
-        }
-
-        return {
-            items:
-                sections[section.id]?.tags.map((x) => ({
+    private async getGenresAndTags(): Promise<
+        PagedResults<DiscoverSectionItem>
+    > {
+        const groups = await Promise.all(
+            ["genres", "tags"].map(async (group) => {
+                const entries = await fetchJSON<Kavita.Genre[]>({
+                    url: `${getKavitaUrl()}/Metadata/${group}`,
+                    method: "GET",
+                });
+                return entries.map(({ id, title }): DiscoverSectionItem => ({
                     type: "genresCarouselItem",
                     searchQuery: {
                         title: "",
                         filters: [
                             {
-                                id: `tags-${section.id}`,
+                                id: `tags-${group}`,
                                 value: {
-                                    [`${x.id}:${x.title}`]: "included",
+                                    [searchTagId(group, id, title)]: "included",
                                 },
                             },
                         ],
                     },
-                    name: x.title,
-                })) ?? [],
-            metadata: undefined,
-        };
+                    name: title,
+                }));
+            }),
+        );
+        return { items: groups.flat(), metadata: undefined };
     }
 
     /**
@@ -194,7 +144,7 @@ export class DiscoverProvider {
         }
 
         if (sectionId === "tag_sections") {
-            return this.getTags(section);
+            return this.getGenresAndTags();
         }
 
         if (parseSmartFilterSectionId(sectionId) !== undefined) {
@@ -261,11 +211,14 @@ export class DiscoverProvider {
 
         const pageSize = getKavitaPageSizeNumber();
         const page = (metadata?.offset ?? 0) + 1;
-        const series = await fetchJSON<Kavita.SerieResponse[]>({
-            url: `${kavitaURL}/Series/all-v2?PageNumber=${page}&PageSize=${pageSize}`,
-            method: "POST",
-            body: JSON.stringify(decoded),
-        });
+        const [series, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>({
+                url: `${kavitaURL}/Series/all-v2?PageNumber=${page}&PageSize=${pageSize}`,
+                method: "POST",
+                body: JSON.stringify(decoded),
+            }),
+            this.ratingProvider.getRatings(),
+        ]);
 
         const apiKey = getKavitaApiKey();
         return {
@@ -274,7 +227,7 @@ export class DiscoverProvider {
                 mangaId: `${manga.id}`,
                 title: manga.name,
                 imageUrl: coverUrl(kavitaURL, manga.id, apiKey),
-                contentRating: LIST_CONTENT_RATING,
+                contentRating: ratingOf(manga.id),
             })),
             metadata: nextPageMetadata(series.length, pageSize, page),
         };
@@ -314,7 +267,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const json = await fetchJSON<Kavita.SerieResponse[]>(request);
+        const [json, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>(request),
+            this.ratingProvider.getRatings(),
+        ]);
         if (json === undefined) {
             throw new Error(`Failed to create results for ${section.title}`);
         }
@@ -328,7 +284,7 @@ export class DiscoverProvider {
             items: mangas.map((x) => ({
                 type: "prominentCarouselItem",
                 imageUrl: coverUrl(kavitaURL, x.id, getKavitaApiKey()),
-                contentRating: LIST_CONTENT_RATING,
+                contentRating: ratingOf(x.id),
                 mangaId: `${x.id}`,
                 title: x.name,
             })),
@@ -348,7 +304,10 @@ export class DiscoverProvider {
             url: `${kavitaURL}/Series/on-deck?PageNumber=${page}&PageSize=${pageSize}`,
             method: "POST",
         };
-        const json = await fetchJSON<Kavita.SerieResponse[]>(request);
+        const [json, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>(request),
+            this.ratingProvider.getRatings(),
+        ]);
         if (json === undefined) {
             throw new Error(`Failed to create results for ${section.title}`);
         }
@@ -357,7 +316,7 @@ export class DiscoverProvider {
             items: json.map((x) => ({
                 type: "featuredCarouselItem",
                 imageUrl: coverUrl(kavitaURL, x.id, getKavitaApiKey()),
-                contentRating: LIST_CONTENT_RATING,
+                contentRating: ratingOf(x.id),
                 mangaId: `${x.id}`,
                 title: x.name,
             })),
@@ -380,8 +339,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const series =
-            await fetchJSON<Kavita.RecentlyUpdatedResponse[]>(chapterRequest);
+        const [series, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.RecentlyUpdatedResponse[]>(chapterRequest),
+            this.ratingProvider.getRatings(),
+        ]);
 
         const nextMetadata = nextPageMetadata(series.length, pageSize, page);
 
@@ -398,7 +359,7 @@ export class DiscoverProvider {
                 title: title,
                 subtitle: subtitle,
                 imageUrl: image,
-                contentRating: LIST_CONTENT_RATING,
+                contentRating: ratingOf(mangaId),
                 publishDate: new Date(serie.created),
                 type: "chapterUpdatesCarouselItem",
             });
@@ -436,7 +397,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const json = await fetchJSON<Kavita.SerieResponse[]>(request);
+        const [json, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>(request),
+            this.ratingProvider.getRatings(),
+        ]);
 
         const items: DiscoverSectionItem[] = [];
         for (const manga of json) {
@@ -447,7 +411,7 @@ export class DiscoverProvider {
                 mangaId: `${mangaId}`,
                 title: title,
                 imageUrl: image,
-                contentRating: LIST_CONTENT_RATING,
+                contentRating: ratingOf(mangaId),
                 type: "simpleCarouselItem",
             });
         }

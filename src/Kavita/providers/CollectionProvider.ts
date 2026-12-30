@@ -1,5 +1,4 @@
 import {
-    ContentRating,
     ManagedCollection,
     ManagedCollectionChangeset,
     SourceManga,
@@ -14,6 +13,7 @@ import {
 import { fetchJSON, sendChecked } from "../utils/CommonUtils";
 import { coverUrl } from "../utils/images";
 import { seriesToSourceManga, toSeriesIds } from "../utils/manga";
+import { RatingProvider } from "./RatingProvider";
 
 const PAGE_SIZE = 100;
 // Safety net against an endless loop if the server ignores the page number
@@ -24,6 +24,8 @@ const MAX_PAGES = 50;
  * library collections
  */
 export class CollectionProvider {
+    constructor(private ratingProvider = new RatingProvider()) {}
+
     async getManagedLibraryCollections(): Promise<ManagedCollection[]> {
         const collections = await fetchJSON<Kavita.CollectionTag[]>({
             url: `${getKavitaUrl()}/Collection?ownedOnly=true`,
@@ -45,6 +47,7 @@ export class CollectionProvider {
         const ref = this.parse(collection);
         const kavitaUrl = getKavitaUrl();
         const apiKey = getKavitaApiKey();
+        const ratingOf = await this.ratingProvider.getRatings();
         const mangas: SourceManga[] = [];
 
         for (let page = 1; page <= MAX_PAGES; page++) {
@@ -55,7 +58,7 @@ export class CollectionProvider {
                     seriesToSourceManga(
                         item,
                         coverUrl(kavitaUrl, item.id, apiKey),
-                        ContentRating.EVERYONE,
+                        ratingOf(item.id),
                     ),
                 );
             }

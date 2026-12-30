@@ -16,16 +16,13 @@ beforeEach(() => {
         getState: (k: string) => state[k],
         scheduleRequest: async (request: { url: string }) => {
             if (request.url.includes("/Plugin/authenticate")) {
-                signIns++;
+                const token = `token-${++signIns}`;
                 if (signInDelayMs > 0) {
                     await new Promise((resolve) =>
                         setTimeout(resolve, signInDelayMs),
                     );
                 }
-                return [
-                    { status: signInStatus },
-                    JSON.stringify({ token: `token-${signIns}` }),
-                ];
+                return [{ status: signInStatus }, JSON.stringify({ token })];
             }
             return [{ status: 200 }, "{}"];
         },
@@ -160,6 +157,24 @@ describe("KavitaInterceptor", () => {
         );
         expect(signIns).toBe(2);
         expect(result.headers?.["Authorization"]).toBe("Bearer token-2");
+    });
+
+    it("does not keep the token of the previous server when the key changes during the sign-in", async () => {
+        // The first sign-in ends after the second one
+        signInDelayMs = 40;
+        const interceptor = new KavitaInterceptor("main");
+        const send = () =>
+            interceptor.interceptRequest(request("http://kavita/api/Series/1"));
+        const before = send();
+        state["kavita_apikey"] = "other";
+        signInDelayMs = 10;
+        const after = send();
+        await before;
+        await after;
+        expect((await send()).headers?.["Authorization"]).toBe(
+            "Bearer token-2",
+        );
+        expect(signIns).toBe(2);
     });
 
     it("signs in again after a 401 response", async () => {

@@ -1,5 +1,4 @@
 import {
-    Chapter,
     ChapterReadActionQueueProcessingResult,
     Form,
     MangaProgress,
@@ -8,7 +7,7 @@ import {
 } from "@paperback/types";
 import { MangaProgressForm } from "../forms/MangaProgressForm";
 import { getKavitaUrl } from "../settings";
-import { isChapterRead } from "../utils/chapters";
+import { isChapterRead, readingStatusOf } from "../utils/chapters";
 import { fetchJSON, sendChecked } from "../utils/CommonUtils";
 import { toInt } from "../utils/numbers";
 import { ChapterProvider } from "./ChapterProvider";
@@ -29,55 +28,21 @@ export class ProgressProvider {
     async getMangaProgressManagementForm(
         sourceManga: SourceManga,
     ): Promise<Form> {
-        const kavitaUrl = getKavitaUrl();
-
-        const requestReadingStatus = {
-            url: `${kavitaUrl}/Reader/has-progress?seriesId=${sourceManga.mangaId}`,
-            method: "GET",
-        };
-        const chapters: Chapter[] =
-            await this.chapterProvider.getChapters(sourceManga);
-
-        const resultReadingStatus =
-            await fetchJSON<boolean>(requestReadingStatus);
-
-        if (!resultReadingStatus) {
-            return new MangaProgressForm(
-                sourceManga,
-                "not readed",
-                null,
-                chapters,
-                () =>
-                    this.chapterProvider.invalidateChapters(
-                        sourceManga.mangaId,
-                    ),
-            );
-        }
-
-        let readingStatus = "reading";
-        const readChapterIds: Set<string> = new Set();
-
-        for (const chapter of chapters) {
-            if (
-                isChapterRead(
-                    toInt(chapter.additionalInfo?.pages),
-                    toInt(chapter.additionalInfo?.pagesRead),
-                )
-            ) {
-                readChapterIds.add(chapter.chapterId);
-            }
-        }
-
-        if (readChapterIds.size === 0) {
-            readingStatus = "not readed";
-        } else if (readChapterIds.size === chapters.length) {
-            readingStatus = "readed";
-        }
+        const chapters = await this.chapterProvider.getChapters(sourceManga);
+        const progress = chapters.map(({ chapterId, additionalInfo }) => ({
+            chapterId,
+            pages: toInt(additionalInfo?.pages),
+            pagesRead: toInt(additionalInfo?.pagesRead),
+        }));
 
         return new MangaProgressForm(
             sourceManga,
-            readingStatus,
-            readChapterIds,
+            readingStatusOf(progress),
+            new Set(
+                progress
+                    .filter((c) => isChapterRead(c.pages, c.pagesRead))
+                    .map((c) => c.chapterId),
+            ),
             chapters,
             () => this.chapterProvider.invalidateChapters(sourceManga.mangaId),
         );
@@ -90,13 +55,13 @@ export class ProgressProvider {
         sourceManga: SourceManga,
     ): Promise<MangaProgress | undefined> {
         try {
-            const result = await fetchJSON<Kavita.Chapter>({
-                url: `${getKavitaUrl()}/Reader/continue-point?seriesId=${sourceManga.mangaId}`,
-                method: "GET",
-            });
-
-            const chapters: Chapter[] =
-                await this.chapterProvider.getChapters(sourceManga);
+            const [result, chapters] = await Promise.all([
+                fetchJSON<Kavita.Chapter>({
+                    url: `${getKavitaUrl()}/Reader/continue-point?seriesId=${sourceManga.mangaId}`,
+                    method: "GET",
+                }),
+                this.chapterProvider.getChapters(sourceManga),
+            ]);
 
             const chapter = chapters.find(
                 (chapter) => chapter.chapterId === `${result.id}`,
@@ -137,34 +102,29 @@ export class ProgressProvider {
                 failedItems.push(action.id);
                 continue;
             }
-            const info = action.readChapter?.additionalInfo;
-            const volumeId = info?.volumeId ?? action.sourceManga.mangaId;
-            const pageNum = parseInt(info?.pages ?? "0");
-
             const mangaId = action.sourceManga.mangaId;
-            const libraryId = toInt(
-                action.sourceManga.mangaInfo.additionalInfo?.libraryId,
-            );
-
-            const kavitaURL = getKavitaUrl();
-            const url = `${kavitaURL}/Reader/progress`;
-
-            const request = {
-                url,
-                method: "POST",
-                body: {
-                    volumeId: parseInt(volumeId),
-                    chapterId: parseInt(chapterId),
-                    pageNum: pageNum,
-                    seriesId: parseInt(mangaId),
-                    libraryId: libraryId,
-                    bookScrollId: null,
-                    lastModifiedUtc: new Date().toISOString(),
-                },
-            };
 
             try {
-                await sendChecked(request);
+                const { pages, volumeId } = await this.getChapterPosition(
+                    chapterId,
+                    action.readChapter?.additionalInfo,
+                );
+                await sendChecked({
+                    url: `${getKavitaUrl()}/Reader/progress`,
+                    method: "POST",
+                    body: {
+                        volumeId,
+                        chapterId: parseInt(chapterId),
+                        pageNum: pages,
+                        seriesId: parseInt(mangaId),
+                        libraryId: toInt(
+                            action.sourceManga.mangaInfo.additionalInfo
+                                ?.libraryId,
+                        ),
+                        bookScrollId: null,
+                        lastModifiedUtc: new Date().toISOString(),
+                    },
+                });
                 successfulItems.push(action.id);
                 this.chapterProvider.invalidateChapters(mangaId);
             } catch (error) {
@@ -179,5 +139,28 @@ export class ProgressProvider {
             successfulItems,
             failedItems,
         };
+    }
+
+    /**
+     * Page count and volume of a chapter. Kavita is asked when the chapter came
+     * without them: sending page 0 would erase its progress instead of marking
+     * it read.
+     */
+    private async getChapterPosition(
+        chapterId: string,
+        info: Record<string, string> | undefined,
+    ): Promise<{ pages: number; volumeId: number }> {
+        const pages = toInt(info?.pages);
+        const volumeId = toInt(info?.volumeId);
+        if (pages > 0 && volumeId > 0) return { pages, volumeId };
+
+        const chapter = await fetchJSON<Kavita.Chapter>({
+            url: `${getKavitaUrl()}/Series/chapter?chapterId=${chapterId}`,
+            method: "GET",
+        });
+        if (!(chapter.pages > 0)) {
+            throw new Error(`Unknown page count for chapter ${chapterId}`);
+        }
+        return { pages: chapter.pages, volumeId: chapter.volumeId };
     }
 }

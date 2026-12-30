@@ -1,5 +1,6 @@
 import { normalizeOrder } from "./utils/discoverOrder";
 import { parsePageSize } from "./utils/numbers";
+import { normalizeServerUrl } from "./utils/serverUrl";
 
 export function getKavitaUrl(): string {
     const rawUrl = Application.getState("kavita_url");
@@ -8,7 +9,7 @@ export function getKavitaUrl(): string {
         return "";
     }
 
-    const url = rawUrl.trim().replace(/\/+$/, ""); // supprime les slashes de fin
+    const url = normalizeServerUrl(rawUrl);
 
     return url.endsWith("/api") ? url : `${url}/api`;
 }
@@ -26,11 +27,9 @@ export function setKavitaUrl(url: string): void {
 }
 
 export function getKavitaApiKey(): string {
-    const apiKey = Application.getState("kavita_apikey") as string | undefined;
-    if (apiKey === undefined) {
-        return "";
-    }
-    return apiKey;
+    const apiKey = Application.getState("kavita_apikey");
+    // A pasted key often comes with a space or a line break
+    return typeof apiKey === "string" ? apiKey.trim() : "";
 }
 
 export function setKavitaApiKey(apiKey: string): void {
@@ -72,7 +71,7 @@ export const DISCOVER_SECTION_TOGGLES = [
     { id: "ondeck", title: "On Deck" },
     { id: "latest_updates", title: "Latest Updates" },
     { id: "recently_added", title: "Recently Added" },
-    { id: "tag_sections", title: "Tag Sections" },
+    { id: "tag_sections", title: "Genres & Tags" },
     { id: "libraries", title: "Library Sections" },
     { id: "smart_filters", title: "Smart Filters" },
 ] as const;
@@ -95,6 +94,15 @@ export const OPTIMIZE_UPDATES_KEY = "kavita_optimize_updates";
 export const SKIP_UNREAD_KEY = "kavita_skip_unread";
 export const SKIP_NEW_KEY = "kavita_skip_new";
 export const SKIP_STATUS_KEY = "kavita_skip_status";
+export const USE_AGE_RATINGS_KEY = "kavita_use_age_ratings";
+
+/**
+ * Whether the age rating of the series is given to Paperback (on by default)
+ */
+export function getUseAgeRatings(): boolean {
+    const value = Application.getState(USE_AGE_RATINGS_KEY);
+    return typeof value === "boolean" ? value : true;
+}
 
 /**
  * Order of the discover section groups chosen by the user
@@ -159,6 +167,7 @@ export function resetSettings(): void {
         SKIP_UNREAD_KEY,
         SKIP_NEW_KEY,
         SKIP_STATUS_KEY,
+        USE_AGE_RATINGS_KEY,
         ...DISCOVER_SECTION_TOGGLES.map((section) =>
             getDiscoverSectionStateKey(section.id),
         ),

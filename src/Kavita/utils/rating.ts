@@ -1,12 +1,19 @@
 import { ContentRating } from "@paperback/types";
 
+// Kavita AgeRating enum values from which a series is mature, then adult
+export const MATURE_AGE_RATING = 9; // MA15+
+export const ADULT_AGE_RATING = 12; // R18+
+
 /**
- * Content rating of the series shown in lists (Discover, search).
+ * Paperback content rating of a Kavita age rating. Unknown ratings are treated
+ * as everyone.
  *
- * Paperback does not show the covers of the carousels whose items have no
- * content rating (a placeholder with a "U" is shown instead; only the featured
- * carousel was spared): every item must carry one. Kavita's lists do not give
- * the age rating of a series (it is only in the metadata of each series), so
- * they are all treated as everyone, as the series page already is.
+ * Every item given to Paperback must carry a content rating: the covers of the
+ * carousel items without one are not shown.
  */
-export const LIST_CONTENT_RATING = ContentRating.EVERYONE;
+export function contentRatingFor(ageRating: number | undefined): ContentRating {
+    if (ageRating === undefined) return ContentRating.EVERYONE;
+    if (ageRating >= ADULT_AGE_RATING) return ContentRating.ADULT;
+    if (ageRating >= MATURE_AGE_RATING) return ContentRating.MATURE;
+    return ContentRating.EVERYONE;
+}
