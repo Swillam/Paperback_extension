@@ -29,10 +29,10 @@ export class MangaProvider {
             method: "GET",
         };
 
-        const seriesResult =
-            await fetchJSON<Kavita.SerieResponse>(seriesRequest);
-        const seriesMetadata =
-            await fetchJSON<Kavita.SerieMetadata>(metadataRequest);
+        const [seriesResult, seriesMetadata] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse>(seriesRequest),
+            fetchJSON<Kavita.SerieMetadata>(metadataRequest),
+        ]);
 
         const tagSections: TagSection[] = [];
 

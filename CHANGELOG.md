@@ -11,6 +11,8 @@ Changes to the Kavita extension, newest first.
 - Fix: the Tag Sections group of Discover was always empty. It lists the genres and tags, and is now called Genres & Tags.
 - Fix: the specials of a series all had the number 1. They are now numbered.
 - Fix: a space around the API key made every request fail although Test Connection succeeded.
+- Faster search filters, searches, series pages and home page: the requests that do not depend on each other are sent together, and the libraries are asked once.
+- Light novel libraries are left out, like the book ones: Paperback cannot display them.
 - The server URL can be typed without `http://` or `https://`.
 
 ## 1.0.4
