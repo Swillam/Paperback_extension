@@ -2,7 +2,7 @@
 
 Changes to the Kavita extension, newest first.
 
-## Unreleased
+## 1.1.0
 
 - Fix: the status chosen in the progress form was never sent, because the form had no Submit button. It now has Submit and Cancel, a series with a chapter started but not finished is "In progress", and submitting without a change sends nothing.
 - Fix: a chapter read whose page count is missing no longer resets its progress in Kavita. The page count is asked from the server.
