@@ -20,7 +20,7 @@ import {
     searchTagId,
 } from "../utils/filters";
 import { coverUrl } from "../utils/images";
-import { fetchReadableLibraries } from "../utils/libraries";
+import { fetchLibraries } from "../utils/libraries";
 import { nextPageMetadata, pageFromMetadata } from "../utils/paging";
 import {
     parseSmartFilterSectionId,
@@ -82,7 +82,7 @@ export class DiscoverProvider {
      * One carousel per library (book libraries are not supported)
      */
     private async getLibrarySections(): Promise<DiscoverSection[]> {
-        const libraries = await fetchReadableLibraries();
+        const libraries = await fetchLibraries();
         return libraries.map((library) => ({
             id: `${library.id}`,
             title: library.name,

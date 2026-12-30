@@ -258,7 +258,9 @@ describe("providers follow the settings", () => {
     it("does not check updates when optimized updates are off", async () => {
         state["kavita_optimize_updates"] = false;
         const skipped: string[] = [];
-        await new ChapterProvider().processTitlesForUpdates({
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates({
             getQueuedItems: () => [{ mangaId: "1", mangaInfo: {} }],
             setNewChapters: (id: string) => {
                 skipped.push(id);
@@ -272,7 +274,9 @@ describe("providers follow the settings", () => {
     it("skips the statuses chosen in the settings", async () => {
         state["kavita_skip_status"] = ["Completed"];
         const skipped: string[] = [];
-        await new ChapterProvider().processTitlesForUpdates({
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates({
             getQueuedItems: () => [
                 {
                     mangaId: "1",

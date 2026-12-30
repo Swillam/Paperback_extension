@@ -124,7 +124,7 @@ describe("age ratings in the lists", () => {
 
     it("rates the series page", async () => {
         const manga = await new MangaProvider(
-            new ChapterProvider(),
+            new ChapterProvider(() => Promise.resolve("Bearer t")),
         ).getMangaDetails("4");
         expect(manga.mangaInfo.contentRating).toBe(ContentRating.ADULT);
     });
@@ -167,7 +167,7 @@ describe("age ratings in the lists", () => {
             new Set([ContentRating.EVERYONE]),
         );
         const manga = await new MangaProvider(
-            new ChapterProvider(),
+            new ChapterProvider(() => Promise.resolve("Bearer t")),
         ).getMangaDetails("4");
         expect(manga.mangaInfo.contentRating).toBe(ContentRating.EVERYONE);
         expect(ratingRequests).toBe(0);

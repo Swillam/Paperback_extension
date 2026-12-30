@@ -24,6 +24,16 @@ function normalize(title: string): string {
     return title.trim().toLowerCase();
 }
 
+// Kavita MangaFormat of the books made of text. A PDF is read as images
+export const EPUB_FORMAT = 3;
+
+/**
+ * Kind of reader Paperback must open for a series
+ */
+export function contentTypeOf(format: number | undefined): "comic" | "novel" {
+    return format === EPUB_FORMAT ? "novel" : "comic";
+}
+
 const MAX_LISTED_NAMES = 10;
 
 function names(people: { name: string }[] | undefined): string {
@@ -86,6 +96,7 @@ export function seriesToSourceManga(
         originalName?: string | null;
         sortName?: string | null;
         libraryId: number;
+        format?: number;
     },
     thumbnailUrl: string,
     contentRating: ContentRating,
@@ -102,6 +113,7 @@ export function seriesToSourceManga(
             thumbnailUrl,
             synopsis: "",
             contentRating,
+            contentType: contentTypeOf(series.format),
             additionalInfo: { libraryId: `${series.libraryId}` },
         },
     };

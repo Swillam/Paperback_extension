@@ -75,7 +75,7 @@ describe("isDiscoverSectionEnabled", () => {
 });
 
 describe("DiscoverProvider.getDiscoverSections", () => {
-    it("lists the built-in sections and the libraries, skipping book libraries", async () => {
+    it("lists the built-in sections and every library, the books too", async () => {
         const sections = await new DiscoverProvider().getDiscoverSections();
         expect(sections.map((s) => s.id)).toEqual([
             "ondeck",
@@ -83,6 +83,8 @@ describe("DiscoverProvider.getDiscoverSections", () => {
             "recently_added",
             "tag_sections",
             "1",
+            "3",
+            "5",
             "smartfilter-4",
         ]);
     });
@@ -95,6 +97,8 @@ describe("DiscoverProvider.getDiscoverSections", () => {
             "latest_updates",
             "recently_added",
             "1",
+            "3",
+            "5",
             "smartfilter-4",
         ]);
     });
@@ -156,6 +160,8 @@ describe("smart filters", () => {
             "recently_added",
             "tag_sections",
             "1",
+            "3",
+            "5",
         ]);
     });
 

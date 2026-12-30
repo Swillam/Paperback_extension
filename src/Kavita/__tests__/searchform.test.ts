@@ -64,16 +64,18 @@ async function open(metadata?: KavitaSearchMetadata) {
 }
 
 describe("search form", () => {
-    it("asks for the libraries once, and the tags of the readable ones", async () => {
+    it("asks for the libraries once, and their tags", async () => {
         const { section } = await open();
         expect(sent).toEqual([
             "/Library/libraries",
-            "/Metadata/genres?libraryIds=1,4",
-            "/Metadata/people?libraryIds=1,4",
-            "/Metadata/tags?libraryIds=1,4",
+            "/Metadata/genres?libraryIds=1,2,3,4",
+            "/Metadata/people?libraryIds=1,2,3,4",
+            "/Metadata/tags?libraryIds=1,2,3,4",
         ]);
         expect(section("library").map((r) => r.title)).toEqual([
             "Manga",
+            "Books",
+            "Light novels",
             "Comics",
         ]);
 
@@ -161,7 +163,7 @@ describe("search form", () => {
 
     it("forgets a library that no longer exists", async () => {
         const { form, section } = await open({ library: ["99"] });
-        expect(section("library")).toHaveLength(2);
+        expect(section("library")).toHaveLength(4);
         expect(form.getSearchQueryMetadata().library).toEqual([]);
     });
 });

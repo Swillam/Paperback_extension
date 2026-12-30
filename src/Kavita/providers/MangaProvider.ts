@@ -5,6 +5,7 @@ import { seriesExtras } from "../utils/extras";
 import { coverUrl } from "../utils/images";
 import {
     buildSynopsis,
+    contentTypeOf,
     secondaryTitles,
     seriesInfoLines,
 } from "../utils/manga";
@@ -93,6 +94,7 @@ export class MangaProvider {
                     getUseAgeRatings() ? seriesMetadata.ageRating : undefined,
                 ),
                 shareUrl: `${kavitaURL}/title/${mangaId}`,
+                contentType: contentTypeOf(seriesResult.format),
                 extras: seriesExtras(
                     seriesMetadata,
                     related,
@@ -116,6 +118,9 @@ export class MangaProvider {
                 },
             },
         };
+
+        // A book has no pages to measure
+        if (sourceManga.mangaInfo.contentType === "novel") return sourceManga;
 
         sourceManga.mangaInfo.isWebtoon = await this.isWebtoon(
             sourceManga,

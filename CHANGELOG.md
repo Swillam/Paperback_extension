@@ -9,6 +9,7 @@ Changes to the Kavita extension, newest first.
 - Fix: the chapters without a volume were listed before the volumes. They now follow them, or are placed by their number.
 - **Webtoons** scroll vertically by default: the series with a "Webtoon" or "Long Strip" tag, the ones read in the Webtoon mode in Kavita, and the ones whose pages are long strips. You can still change it for a series in Paperback.
 - **Title page**: the related series and the staff are shown under the description. Tapping a person searches for their other series, and the search form has a field for the name of an author or an artist.
+- **Books and light novels**: their libraries are now shown, and the EPUB files open in the text reader of Paperback. The Kavita account needs the "Download" role for that. PDF files are still shown as images.
 
 ## 1.2.0
 
