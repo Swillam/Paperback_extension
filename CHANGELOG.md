@@ -2,7 +2,7 @@
 
 Changes to the Kavita extension, newest first.
 
-## Unreleased
+## 1.3.0
 
 - **Faster loading**: up to 20 requests per second to Kavita instead of 15 every 10 seconds. Opening several series in a row no longer waits up to 10 seconds.
 - **Mark as read up to a chapter**: in the progress form of a series, to carry over what was read elsewhere. The chapters after it are left as they are.
