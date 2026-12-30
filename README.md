@@ -8,7 +8,7 @@ Paperback (0.9) extensions by Swillam.
 
 Client extension to read a self-hosted [Kavita](https://www.kavitareader.com) library in Paperback.
 
-- Discover sections: on deck, latest updates, recently added, tags, your libraries and your Kavita smart filters (each can be hidden)
+- Discover sections: on deck, latest updates, recently added, genres and tags, your libraries and your Kavita smart filters (each can be hidden)
 - Search by title, genre, tag and people with include/exclude filters, plus library, publication status and read state, and several sort orders
 - Chapters and pages served directly from your Kavita server
 - Reading progress synced both ways (continue point, mark read/unread)
@@ -22,7 +22,7 @@ Client extension to read a self-hosted [Kavita](https://www.kavitareader.com) li
 
 In the extension settings, enter:
 
-- the URL of your Kavita server (for example `http://192.168.1.10:5000`, the `/api` suffix is added automatically)
+- the URL of your Kavita server (for example `http://192.168.1.10:5000`; the `/api` suffix, and `http://` or `https://` when missing, are added automatically)
 - your Kavita API key (Kavita: _User Settings → Account → API Key_)
 
 ## Installation

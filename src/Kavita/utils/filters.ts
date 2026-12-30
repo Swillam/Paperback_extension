@@ -4,6 +4,7 @@ import type { SearchQuery } from "@paperback/types";
 export const FILTER_FIELD = {
     seriesName: 1,
     publicationStatus: 2,
+    ageRating: 4,
     tags: 6,
     characters: 9,
     publisher: 10,
@@ -23,6 +24,7 @@ export const FILTER_FIELD = {
 export const FILTER_COMPARISON = {
     Equal: 0,
     GreaterThan: 1,
+    GreaterThanEqual: 2,
     LessThan: 3,
     Contains: 5,
     MustContains: 6,
@@ -75,6 +77,17 @@ export const READ_STATE_OPTIONS = [
     { id: "reading", value: "In progress" },
     { id: "read", value: "Read" },
 ];
+
+/**
+ * Id of a genre, tag or person in the search filters ("genres-25:Slice_of_Life")
+ */
+export function searchTagId(
+    group: string,
+    id: number | string,
+    title: string,
+): string {
+    return `${group}-${id}:${title.replaceAll(" ", "_")}`;
+}
 
 /**
  * Extracts the numeric Kavita id from the tag ids used in the UI:

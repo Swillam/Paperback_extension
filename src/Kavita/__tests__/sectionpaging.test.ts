@@ -34,6 +34,8 @@ beforeEach(() => {
                 kavita_url: "http://kavita",
                 kavita_apikey: "key",
                 kavita_page_size: "10",
+                // Tested in ratings.test.ts: no extra requests here
+                kavita_use_age_ratings: false,
             })[key],
         scheduleRequest: (request: SentRequest) => {
             sent.push(request);
@@ -286,7 +288,7 @@ describe("filtered search and browsing", () => {
         const query = { title: "", filters: [] } as never;
         const first = await new SearchProvider().getSearchResults(
             query,
-            undefined as never,
+            undefined,
         );
         expect(first.items).toHaveLength(10);
         expect(first.metadata).toStrictEqual({ offset: 1 });

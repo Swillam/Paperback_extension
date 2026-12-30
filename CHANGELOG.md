@@ -2,6 +2,17 @@
 
 Changes to the Kavita extension, newest first.
 
+## Unreleased
+
+- Fix: the status chosen in the progress form was never sent, because the form had no Submit button. It now has Submit and Cancel, a series with a chapter started but not finished is "In progress", and submitting without a change sends nothing.
+- Fix: a chapter read whose page count is missing no longer resets its progress in Kavita. The page count is asked from the server.
+- **Age ratings**: the series rated 15+ or more in Kavita are given to Paperback as mature, and the 18+ ones as adult, in the lists and on the series page. Paperback may then hide them, depending on its content settings. "Use Kavita Age Ratings" (Search & Lists) turns this off.
+- Fix: a title search combined with filters returned the results of only one of them when the other found nothing, and could show almost empty pages.
+- Fix: the Tag Sections group of Discover was always empty. It lists the genres and tags, and is now called Genres & Tags.
+- Fix: the specials of a series all had the number 1. They are now numbered.
+- Fix: a space around the API key made every request fail although Test Connection succeeded.
+- The server URL can be typed without `http://` or `https://`.
+
 ## 1.0.4
 
 - Fix: the covers of the home page and of the search results did not show (except On Deck). Paperback does not show the images of the carousel items that have no content rating, and the extension never gave one. Every item now carries one ("everyone": Kavita's lists do not give the age rating of a series, so a library with adult content is also shown as everyone in the lists).

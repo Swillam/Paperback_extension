@@ -34,6 +34,8 @@ beforeEach(() => {
                 kavita_url: "http://kavita",
                 kavita_apikey: "key",
                 kavita_page_size: "40",
+                // Tested in ratings.test.ts: no extra requests here
+                kavita_use_age_ratings: false,
             })[key],
         scheduleRequest: (request: SentRequest) => {
             sent.push(request);
@@ -123,6 +125,8 @@ describe("discover paging", () => {
                     kavita_url: "http://kavita",
                     kavita_apikey: "key",
                     kavita_page_size: "40",
+                    // Tested in ratings.test.ts: no extra requests here
+                    kavita_use_age_ratings: false,
                 })[key],
             scheduleRequest: (request: SentRequest) => {
                 sent.push(request);

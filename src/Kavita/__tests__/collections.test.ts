@@ -41,7 +41,11 @@ beforeEach(() => {
     answers = {};
     vi.stubGlobal("Application", {
         getState: (key: string) =>
-            ({ kavita_url: "http://kavita", kavita_apikey: "key" })[key],
+            ({
+                kavita_url: "http://kavita",
+                kavita_apikey: "key",
+                kavita_use_age_ratings: false,
+            })[key],
         scheduleRequest: (request: SentRequest) => {
             sent.push(request);
             const key = Object.keys(answers).find((k) =>

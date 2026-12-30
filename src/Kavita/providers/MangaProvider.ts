@@ -1,5 +1,5 @@
-import { ContentRating, SourceManga, Tag, TagSection } from "@paperback/types";
-import { getKavitaApiKey, getKavitaUrl } from "../settings";
+import { SourceManga, Tag, TagSection } from "@paperback/types";
+import { getKavitaApiKey, getKavitaUrl, getUseAgeRatings } from "../settings";
 import { fetchJSON, KAVITA_PUBLICATION_STATUS } from "../utils/CommonUtils";
 import { coverUrl } from "../utils/images";
 import {
@@ -7,6 +7,7 @@ import {
     secondaryTitles,
     seriesInfoLines,
 } from "../utils/manga";
+import { contentRatingFor } from "../utils/rating";
 
 /**
  * Handles fetching manga details and information
@@ -78,7 +79,9 @@ export class MangaProvider {
                         seriesMetadata.publicationStatus
                     ] ?? "Unknown",
                 tagGroups: tagSections,
-                contentRating: ContentRating.EVERYONE,
+                contentRating: contentRatingFor(
+                    getUseAgeRatings() ? seriesMetadata.ageRating : undefined,
+                ),
                 shareUrl: `${kavitaURL}/title/${mangaId}`,
                 rating: seriesResult.userRating,
                 artworkUrls:
