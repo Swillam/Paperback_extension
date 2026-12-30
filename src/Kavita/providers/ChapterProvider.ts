@@ -54,7 +54,9 @@ export class ChapterProvider {
      */
     async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
         const cached = this.chapterCache.get(sourceManga.mangaId);
-        if (cached) return [...cached];
+        // Paperback refuses the chapters that do not carry the very object it sent,
+        // and the cached ones may come from another call
+        if (cached) return cached.map((c) => ({ ...c, sourceManga }));
 
         const chapters = await this.fetchChapters(sourceManga);
         this.chapterCache.set(sourceManga.mangaId, chapters);

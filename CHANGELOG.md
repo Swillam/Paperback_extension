@@ -2,6 +2,10 @@
 
 Changes to the Kavita extension, newest first.
 
+## 1.3.1
+
+- Fix: "Couldn't Load Chapters" when opening a series, since 1.3.0.
+
 ## 1.3.0
 
 - **Faster loading**: up to 20 requests per second to Kavita instead of 15 every 10 seconds. Opening several series in a row no longer waits up to 10 seconds.
