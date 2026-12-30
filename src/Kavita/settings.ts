@@ -1,4 +1,5 @@
 import { normalizeOrder } from "./utils/discoverOrder";
+import { FALLBACK_LANGUAGE, LANGUAGE_OPTIONS } from "./utils/language";
 import { parsePageSize } from "./utils/numbers";
 import { normalizeServerUrl } from "./utils/serverUrl";
 
@@ -95,6 +96,19 @@ export const SKIP_UNREAD_KEY = "kavita_skip_unread";
 export const SKIP_NEW_KEY = "kavita_skip_new";
 export const SKIP_STATUS_KEY = "kavita_skip_status";
 export const USE_AGE_RATINGS_KEY = "kavita_use_age_ratings";
+export const DEFAULT_LANGUAGE_KEY = "kavita_default_language";
+
+/**
+ * Language of the chapters when neither they nor their series have one in Kavita
+ */
+export function getDefaultLanguage(): string {
+    const value: unknown = Application.getState(DEFAULT_LANGUAGE_KEY);
+    const id: unknown = Array.isArray(value) ? value[0] : value;
+    return (
+        LANGUAGE_OPTIONS.find((option) => option.id === id)?.id ??
+        FALLBACK_LANGUAGE
+    );
+}
 
 /**
  * Whether the age rating of the series is given to Paperback (on by default)
@@ -135,10 +149,11 @@ function readThreshold(key: string, fallback: number): number {
 
 /**
  * Series with at least this many unread chapters (1 = any, else a percentage)
- * are not checked for updates. Defaults to 1, as before the setting existed.
+ * are not checked for updates. Off by default: a series being read nearly always
+ * has unread chapters, and its new ones would never be found.
  */
 export function getSkipUnreadThreshold(): number {
-    return readThreshold(SKIP_UNREAD_KEY, 1);
+    return readThreshold(SKIP_UNREAD_KEY, 0);
 }
 
 export function getSkipNewThreshold(): number {
@@ -168,6 +183,7 @@ export function resetSettings(): void {
         SKIP_NEW_KEY,
         SKIP_STATUS_KEY,
         USE_AGE_RATINGS_KEY,
+        DEFAULT_LANGUAGE_KEY,
         ...DISCOVER_SECTION_TOGGLES.map((section) =>
             getDiscoverSectionStateKey(section.id),
         ),

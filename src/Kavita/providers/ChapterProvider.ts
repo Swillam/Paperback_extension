@@ -6,6 +6,7 @@ import {
     URL,
 } from "@paperback/types";
 import {
+    getDefaultLanguage,
     getKavitaApiKey,
     getKavitaUrl,
     getOptimizeUpdates,
@@ -19,6 +20,7 @@ import {
     stripFileExtension,
 } from "../utils/chapters";
 import { fetchJSON } from "../utils/CommonUtils";
+import { normalizeLanguage } from "../utils/language";
 import { TtlCache } from "../utils/TtlCache";
 import { chunk, shouldRefreshChapters } from "../utils/updates";
 
@@ -69,6 +71,12 @@ export class ChapterProvider {
 
         const result = await fetchJSON<Kavita.ChapterResponse>(request);
 
+        const seriesLanguage = result.some((volume) =>
+            volume.chapters.some((c) => !normalizeLanguage(c.language)),
+        )
+            ? await this.getSeriesLanguage(sourceManga)
+            : getDefaultLanguage();
+
         const chapters: Chapter[] = [],
             specials: Chapter[] = [];
 
@@ -95,7 +103,8 @@ export class ChapterProvider {
                         : volume.name === "-100000"
                           ? 0
                           : parseFloat(volume.name), // assign both special and chapters w/o volumes w/ volume 0 as it's hidden by paperback,
-                    langCode: chapter.language ?? "en",
+                    langCode:
+                        normalizeLanguage(chapter.language) ?? seriesLanguage,
                     version: `${chapter.isSpecial ? "Specials · " : ""}`,
                     publishDate: time,
                     sortingIndex: i,
@@ -114,6 +123,31 @@ export class ChapterProvider {
         }
 
         return chapters.concat(specials);
+    }
+
+    /**
+     * Language of the chapters without one: the one of their series, else the
+     * default language of the settings
+     */
+    private async getSeriesLanguage(sourceManga: SourceManga): Promise<string> {
+        let language: string | null | undefined =
+            sourceManga.mangaInfo.additionalInfo?.language;
+
+        // Series saved before 1.1.1, or coming from a list
+        if (language === undefined) {
+            try {
+                const metadata = await fetchJSON<Kavita.SerieMetadata>({
+                    url: `${getKavitaUrl()}/Series/metadata?seriesId=${sourceManga.mangaId}`,
+                    method: "GET",
+                });
+                language = metadata.language;
+            } catch (error) {
+                console.log(
+                    `Could not load the series language: ${String(error)}`,
+                );
+            }
+        }
+        return normalizeLanguage(language) ?? getDefaultLanguage();
     }
 
     /**

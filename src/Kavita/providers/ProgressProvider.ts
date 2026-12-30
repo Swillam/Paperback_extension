@@ -7,7 +7,11 @@ import {
 } from "@paperback/types";
 import { MangaProgressForm } from "../forms/MangaProgressForm";
 import { getKavitaUrl } from "../settings";
-import { isChapterRead, readingStatusOf } from "../utils/chapters";
+import {
+    isChapterRead,
+    lastReadChapter,
+    readingStatusOf,
+} from "../utils/chapters";
 import { fetchJSON, sendChecked } from "../utils/CommonUtils";
 import { toInt } from "../utils/numbers";
 import { ChapterProvider } from "./ChapterProvider";
@@ -49,35 +53,19 @@ export class ProgressProvider {
     }
 
     /**
-     * Gets the current reading progress for a manga
+     * Gets the current reading progress for a manga, undefined when no chapter
+     * was read to the end
      */
     async getMangaProgress(
         sourceManga: SourceManga,
     ): Promise<MangaProgress | undefined> {
         try {
-            const [result, chapters] = await Promise.all([
-                fetchJSON<Kavita.Chapter>({
-                    url: `${getKavitaUrl()}/Reader/continue-point?seriesId=${sourceManga.mangaId}`,
-                    method: "GET",
-                }),
-                this.chapterProvider.getChapters(sourceManga),
-            ]);
-
-            const chapter = chapters.find(
-                (chapter) => chapter.chapterId === `${result.id}`,
+            // Not Kavita's continue point: that one is the next chapter to
+            // read, and Paperback would take it for a chapter already read
+            const chapter = lastReadChapter(
+                await this.chapterProvider.getChapters(sourceManga),
             );
-
-            if (!chapter) {
-                console.warn(
-                    `Chapter not found for manga: ${sourceManga.mangaId}`,
-                );
-                return undefined;
-            }
-
-            return {
-                sourceManga: sourceManga,
-                lastReadChapter: chapter,
-            };
+            return chapter && { sourceManga, lastReadChapter: chapter };
         } catch (error) {
             console.log(`Error fetching manga progress: ${String(error)}`);
             return undefined;

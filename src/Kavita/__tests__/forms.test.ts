@@ -183,6 +183,16 @@ describe("SearchSettingsForm", () => {
         expect(row(new SearchSettingsForm(), "pageSize")["value"]).toBe(40);
     });
 
+    it("shows the default chapter language", () => {
+        expect(
+            row(new SearchSettingsForm(), "defaultLanguage")["value"],
+        ).toEqual(["en"]);
+        state["kavita_default_language"] = ["fr"];
+        const props = row(new SearchSettingsForm(), "defaultLanguage");
+        expect(props["value"]).toEqual(["fr"]);
+        expect(String(props["subtitle"])).toContain("French");
+    });
+
     it("keeps the stepper within the allowed page sizes", () => {
         const props = row(new SearchSettingsForm(), "pageSize");
         expect(props["minValue"]).toBe(10);
@@ -194,7 +204,7 @@ describe("UpdateSettingsForm", () => {
     it("shows the current defaults", () => {
         const form = new UpdateSettingsForm();
         expect(row(form, "optimizeUpdates")["value"]).toBe(true);
-        expect(row(form, "skipUnread")["value"]).toEqual(["1"]);
+        expect(row(form, "skipUnread")["value"]).toEqual(["0"]);
         expect(row(form, "skipNew")["value"]).toEqual(["0"]);
         expect(row(form, "skipStatuses")["value"]).toEqual([]);
     });

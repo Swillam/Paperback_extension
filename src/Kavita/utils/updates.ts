@@ -42,7 +42,7 @@ export function shouldRefreshChapters(options: UpdateCheckOptions): boolean {
         newChapterCount,
         chapterCount,
         status,
-        skipUnread = 1,
+        skipUnread = 0,
         skipNew = 0,
         skipStatuses = [],
     } = options;

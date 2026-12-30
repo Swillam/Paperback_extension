@@ -88,6 +88,8 @@ export class MangaProvider {
                     /*artworkUrls.length > 0 ? artworkUrls :*/ undefined,
                 additionalInfo: {
                     libraryId: `${seriesResult.libraryId}`,
+                    // Language of the chapters that have none of their own
+                    language: seriesMetadata.language ?? "",
                     // Lets the update check skip the series until a chapter is added
                     ...(seriesResult.lastChapterAddedUtc
                         ? {

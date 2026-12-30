@@ -2,15 +2,19 @@ import {
     Form,
     FormSectionElement,
     Section,
+    SelectRow,
     StepperRow,
     ToggleRow,
 } from "@paperback/types";
 import {
+    DEFAULT_LANGUAGE_KEY,
+    getDefaultLanguage,
     getKavitaEnableRecursiveSearch,
     getKavitaPageSizeNumber,
     getUseAgeRatings,
     USE_AGE_RATINGS_KEY,
 } from "../settings";
+import { LANGUAGE_OPTIONS } from "../utils/language";
 import { MAX_PAGE_SIZE } from "../utils/numbers";
 import { State } from "../utils/StateUtil";
 
@@ -32,6 +36,10 @@ export class SearchSettingsForm extends Form {
         () => Application.invalidateDiscoverSections(),
     );
 
+    private defaultLanguage = new State<string[]>(this, DEFAULT_LANGUAGE_KEY, [
+        getDefaultLanguage(),
+    ]);
+
     override getSections(): FormSectionElement[] {
         return [
             Section("lists", [
@@ -52,6 +60,15 @@ export class SearchSettingsForm extends Form {
                     value: this.useAgeRatings.value,
                     onValueChange: this.useAgeRatings.selector,
                 }),
+                SelectRow("defaultLanguage", {
+                    title: "Default Chapter Language",
+                    subtitle: `${this.languageTitle()}, for the series without a language in Kavita`,
+                    value: this.defaultLanguage.value,
+                    options: LANGUAGE_OPTIONS,
+                    minItemCount: 1,
+                    maxItemCount: 1,
+                    onValueChange: this.defaultLanguage.selector,
+                }),
             ]),
             Section("search", [
                 ToggleRow("enableRecursiveSearch", {
@@ -63,5 +80,10 @@ export class SearchSettingsForm extends Form {
                 }),
             ]),
         ];
+    }
+
+    private languageTitle(): string {
+        const id = this.defaultLanguage.value[0];
+        return LANGUAGE_OPTIONS.find((o) => o.id === id)?.title ?? "English";
     }
 }

@@ -142,6 +142,45 @@ describe("chapter read actions", () => {
     });
 });
 
+describe("last read chapter", () => {
+    const special = { isSpecial: true, number: "-100000" };
+    const lastRead = async () =>
+        (
+            await new ProgressProvider(new ChapterProvider()).getMangaProgress(
+                manga,
+            )
+        )?.lastReadChapter.chapterId;
+    const volume = (...chapters: unknown[]) => [{ id: 1, name: "1", chapters }];
+
+    it("is none for a series never opened or a first chapter not finished", async () => {
+        volumes = volume(chapter(1, 9, 0), chapter(2, 9, 0));
+        expect(await lastRead()).toBeUndefined();
+        volumes = volume(chapter(1, 9, 5), chapter(2, 9, 0));
+        expect(await lastRead()).toBeUndefined();
+    });
+
+    it("is the last one read to the end, not the next one to read", async () => {
+        volumes = volume(
+            chapter(1, 9, 9),
+            chapter(2, 9, 9),
+            chapter(3, 9, 4),
+            chapter(4, 9, 0),
+        );
+        expect(await lastRead()).toBe("2");
+    });
+
+    it("ignores the specials, unless the series only has specials", async () => {
+        volumes = volume(
+            chapter(1, 9, 9),
+            chapter(2, 9, 0),
+            chapter(3, 9, 9, special),
+        );
+        expect(await lastRead()).toBe("1");
+        volumes = volume(chapter(3, 9, 9, special), chapter(4, 9, 0, special));
+        expect(await lastRead()).toBe("3");
+    });
+});
+
 describe("specials", () => {
     it("get a number each, next to the regular chapters", async () => {
         const special = { isSpecial: true, number: "-100000" };
