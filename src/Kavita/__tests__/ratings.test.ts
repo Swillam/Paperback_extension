@@ -1,5 +1,6 @@
 import { ContentRating } from "@paperback/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ChapterProvider } from "../providers/ChapterProvider";
 import { CollectionProvider } from "../providers/CollectionProvider";
 import { DiscoverProvider } from "../providers/DiscoverProvider";
 import { MangaProvider } from "../providers/MangaProvider";
@@ -122,7 +123,9 @@ describe("age ratings in the lists", () => {
     });
 
     it("rates the series page", async () => {
-        const manga = await new MangaProvider().getMangaDetails("4");
+        const manga = await new MangaProvider(
+            new ChapterProvider(),
+        ).getMangaDetails("4");
         expect(manga.mangaInfo.contentRating).toBe(ContentRating.ADULT);
     });
 
@@ -163,7 +166,9 @@ describe("age ratings in the lists", () => {
         expect(new Set(ratings(result.items))).toEqual(
             new Set([ContentRating.EVERYONE]),
         );
-        const manga = await new MangaProvider().getMangaDetails("4");
+        const manga = await new MangaProvider(
+            new ChapterProvider(),
+        ).getMangaDetails("4");
         expect(manga.mangaInfo.contentRating).toBe(ContentRating.EVERYONE);
         expect(ratingRequests).toBe(0);
     });

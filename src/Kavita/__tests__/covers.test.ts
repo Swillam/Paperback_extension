@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ChapterProvider } from "../providers/ChapterProvider";
 import { CollectionProvider } from "../providers/CollectionProvider";
 import { DiscoverProvider } from "../providers/DiscoverProvider";
 import { MangaProvider } from "../providers/MangaProvider";
@@ -142,7 +143,9 @@ describe("covers returned by the providers", () => {
     });
 
     it("the series page", async () => {
-        const manga = await new MangaProvider().getMangaDetails("7");
+        const manga = await new MangaProvider(
+            new ChapterProvider(),
+        ).getMangaDetails("7");
         expect(manga.mangaInfo.thumbnailUrl).toMatch(LOOKS_LIKE_AN_IMAGE);
     });
 
