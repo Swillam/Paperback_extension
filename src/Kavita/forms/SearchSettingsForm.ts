@@ -8,6 +8,8 @@ import {
 import {
     getKavitaEnableRecursiveSearch,
     getKavitaPageSizeNumber,
+    getUseAgeRatings,
+    USE_AGE_RATINGS_KEY,
 } from "../settings";
 import { MAX_PAGE_SIZE } from "../utils/numbers";
 import { State } from "../utils/StateUtil";
@@ -23,6 +25,12 @@ export class SearchSettingsForm extends Form {
         "kavita_enable_recursive_search",
         getKavitaEnableRecursiveSearch(),
     );
+    private useAgeRatings = new State<boolean>(
+        this,
+        USE_AGE_RATINGS_KEY,
+        getUseAgeRatings(),
+        () => Application.invalidateDiscoverSections(),
+    );
 
     override getSections(): FormSectionElement[] {
         return [
@@ -36,6 +44,13 @@ export class SearchSettingsForm extends Form {
                     stepValue: 10,
                     loopOver: false,
                     onValueChange: this.pageSize.selector,
+                }),
+                ToggleRow("useAgeRatings", {
+                    title: "Use Kavita Age Ratings",
+                    subtitle:
+                        "Marks the series as mature or adult, so Paperback applies its content settings to them. When off, everything is shown as suitable for everyone.",
+                    value: this.useAgeRatings.value,
+                    onValueChange: this.useAgeRatings.selector,
                 }),
             ]),
             Section("search", [

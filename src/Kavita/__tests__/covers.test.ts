@@ -42,7 +42,11 @@ describe("covers returned by the providers", () => {
         };
         vi.stubGlobal("Application", {
             getState: (k: string) => state[k],
-            scheduleRequest: (request: { url: string }) => {
+            scheduleRequest: (request: { url: string; body?: string }) => {
+                // No mature or adult series on this server
+                if (request.body?.includes('"field":4,')) {
+                    return Promise.resolve([{ status: 200 }, "[]"]);
+                }
                 let payload: unknown = [
                     { id: 7, name: "Series", libraryId: 1, seriesId: 7 },
                 ];

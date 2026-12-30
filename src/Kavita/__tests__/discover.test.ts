@@ -33,7 +33,12 @@ function respond(url: string): unknown {
 }
 
 beforeEach(() => {
-    state = { kavita_url: "http://kavita", kavita_apikey: "key" };
+    state = {
+        kavita_url: "http://kavita",
+        kavita_apikey: "key",
+        // Tested in ratings.test.ts: no extra requests here
+        kavita_use_age_ratings: false,
+    };
     sent = [];
     vi.stubGlobal("Application", {
         getState: (key: string) => state[key],

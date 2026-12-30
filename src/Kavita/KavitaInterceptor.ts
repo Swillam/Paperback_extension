@@ -31,11 +31,17 @@ export class KavitaInterceptor extends PaperbackInterceptor {
         // let them all wait for it, instead of one sign-in per request
         this.pendingAuthorization ??= this.getAuthorization()
             .then((token) => {
-                this.authorization = token;
+                // The settings may have changed during the sign-in: this token
+                // then belongs to the previous server
+                if (this.authorizationKey === currentKey) {
+                    this.authorization = token;
+                }
                 return token;
             })
             .finally(() => {
-                this.pendingAuthorization = undefined;
+                if (this.authorizationKey === currentKey) {
+                    this.pendingAuthorization = undefined;
+                }
             });
 
         return this.pendingAuthorization;
@@ -46,7 +52,7 @@ export class KavitaInterceptor extends PaperbackInterceptor {
         const kavitaURL = getKavitaUrl();
 
         const request = {
-            url: `${kavitaURL}/Plugin/authenticate?apiKey=${kavitaAPI}&pluginName=Kavita`,
+            url: `${kavitaURL}/Plugin/authenticate?apiKey=${encodeURIComponent(kavitaAPI)}&pluginName=Kavita`,
             method: "POST",
         };
 

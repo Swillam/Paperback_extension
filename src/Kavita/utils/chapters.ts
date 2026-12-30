@@ -32,6 +32,21 @@ export function chapterDate(releaseDate: string, created: string): Date {
     return new Date(releaseDate === EMPTY_RELEASE_DATE ? created : releaseDate);
 }
 
+export type ReadingStatus = "unread" | "reading" | "read";
+
+/**
+ * Reading status of a series: a chapter started but not finished is enough to
+ * be "reading", so its progress is not taken for an unread series.
+ */
+export function readingStatusOf(
+    chapters: { pages: number; pagesRead: number }[],
+): ReadingStatus {
+    if (!chapters.some((chapter) => chapter.pagesRead > 0)) return "unread";
+    return chapters.every((c) => isChapterRead(c.pages, c.pagesRead))
+        ? "read"
+        : "reading";
+}
+
 /**
  * A chapter is read once every page has been read.
  */

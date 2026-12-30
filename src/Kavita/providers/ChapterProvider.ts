@@ -84,12 +84,12 @@ export class ChapterProvider {
                     chapterId: `${chapter.id}`,
                     sourceManga,
                     title: chapter.isSpecial ? title : name,
-                    chapNum:
-                        chapter.number === "-100000"
-                            ? 1
-                            : chapter.isSpecial
-                              ? j++
-                              : parseFloat(chapter.number), // chapter.number is 0 when it's a special
+                    // Specials all have the number -100000: count them instead
+                    chapNum: chapter.isSpecial
+                        ? j++
+                        : chapter.number === "-100000"
+                          ? 1
+                          : parseFloat(chapter.number),
                     volume: chapter.isSpecial
                         ? 0
                         : volume.name === "-100000"
