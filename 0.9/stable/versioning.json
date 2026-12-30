@@ -1,8 +1,8 @@
 {
-  "buildTime": "2026-12-30T09:45:58.180Z",
+  "buildTime": "2026-12-30T09:50:20.485Z",
   "builtWith": {
-    "toolchain": "1.0.0-alpha.64",
-    "types": "1.0.0-alpha.64"
+    "toolchain": "1.0.0-alpha.95",
+    "types": "1.0.0-alpha.95"
   },
   "repository": {
     "name": "swillam-extensions",
@@ -12,7 +12,7 @@
     {
       "name": "Kavita",
       "description": "Kavita client extension for Paperback",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "icon": "icon.png",
       "language": "multi",
       "contentRating": "SAFE",
