@@ -2,7 +2,7 @@
 
 Changes to the Kavita extension, newest first.
 
-## Unreleased
+## 1.2.0
 
 - Fix: the new chapters of a series that still had unread ones were never found. "Skip by Unread Chapters" (Updates) was on by default; it is now off, unless you chose a value yourself.
 - Fix: Paperback was told that the next chapter to read was already read. It now gets the last chapter read to the end, or nothing for a series not started.
