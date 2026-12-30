@@ -97,6 +97,22 @@ export const SKIP_NEW_KEY = "kavita_skip_new";
 export const SKIP_STATUS_KEY = "kavita_skip_status";
 export const USE_AGE_RATINGS_KEY = "kavita_use_age_ratings";
 export const DEFAULT_LANGUAGE_KEY = "kavita_default_language";
+export const SHOW_STATUS_ICONS_KEY = "kavita_show_status_icons";
+export const SHOW_RATING_ICONS_KEY = "kavita_show_rating_icons";
+
+/**
+ * Whether the icon of the publication status is shown in the lists (off by default)
+ */
+export function getShowStatusIcons(): boolean {
+    return Application.getState(SHOW_STATUS_ICONS_KEY) === true;
+}
+
+/**
+ * Whether the icon of the age rating is shown in the lists (off by default)
+ */
+export function getShowRatingIcons(): boolean {
+    return Application.getState(SHOW_RATING_ICONS_KEY) === true;
+}
 
 /**
  * Language of the chapters when neither they nor their series have one in Kavita
@@ -184,6 +200,8 @@ export function resetSettings(): void {
         SKIP_STATUS_KEY,
         USE_AGE_RATINGS_KEY,
         DEFAULT_LANGUAGE_KEY,
+        SHOW_STATUS_ICONS_KEY,
+        SHOW_RATING_ICONS_KEY,
         ...DISCOVER_SECTION_TOGGLES.map((section) =>
             getDiscoverSectionStateKey(section.id),
         ),

@@ -32,6 +32,7 @@ import {
     type SeriesSort,
 } from "../utils/series";
 import { getSortingOptionList, kavitaSortFor } from "../utils/sorting";
+import { IconProvider } from "./IconProvider";
 import { RatingProvider } from "./RatingProvider";
 
 interface FoundSeries {
@@ -47,7 +48,10 @@ function seriesIds(series: FoundSeries[]): Set<number> {
  * Handles manga search functionality and filters
  */
 export class SearchProvider {
-    constructor(private ratingProvider = new RatingProvider()) {}
+    constructor(
+        private ratingProvider = new RatingProvider(),
+        private iconProvider = new IconProvider(),
+    ) {}
 
     private async fetchTagSections(
         libraries: Kavita.AllLibraries,
@@ -220,7 +224,10 @@ export class SearchProvider {
     }
 
     private async toItems(series: FoundSeries[]): Promise<SearchResultItem[]> {
-        const ratingOf = await this.ratingProvider.getRatings();
+        const [ratingOf, subtitleOf] = await Promise.all([
+            this.ratingProvider.getRatings(),
+            this.iconProvider.getSubtitles(),
+        ]);
         const kavitaURL = getKavitaUrl();
         const apiKey = getKavitaApiKey();
 
@@ -228,6 +235,7 @@ export class SearchProvider {
             .filter(({ name }) => name)
             .map(({ id, name }) => ({
                 title: name,
+                subtitle: subtitleOf(id),
                 imageUrl: coverUrl(kavitaURL, id, apiKey),
                 contentRating: ratingOf(id),
                 mangaId: `${id}`,

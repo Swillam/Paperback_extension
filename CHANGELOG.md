@@ -2,6 +2,10 @@
 
 Changes to the Kavita extension, newest first.
 
+## Unreleased
+
+- **Status and rating icons**, as in the MangaDex extension: "Show Status Icons" and "Show Rating Icons" (Search & Lists) add them to the titles in Discover and search. Both are off by default.
+
 ## 1.3.1
 
 - Fix: "Couldn't Load Chapters" when opening a series, since 1.3.0.
