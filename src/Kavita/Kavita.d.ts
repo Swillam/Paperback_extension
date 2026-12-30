@@ -407,6 +407,16 @@ declare namespace Kavita {
         seriesId: number;
     }
 
+    // How Kavita opens a series for the user (UserReadingProfileDto, partial)
+    interface ReadingProfile {
+        readerMode: number;
+    }
+
+    // ChapterInfoDto, partial
+    interface ChapterInfo {
+        pageDimensions?: { width: number; height: number }[] | null;
+    }
+
     interface LibraryResponse {
         id: number;
         name: string;

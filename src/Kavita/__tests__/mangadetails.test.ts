@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ChapterProvider } from "../providers/ChapterProvider";
+import { MangaProvider } from "../providers/MangaProvider";
+import { hasStripPages, hasWebtoonTag } from "../utils/webtoon";
+
+const page = (width: number, height: number) => ({ width, height });
+
+describe("webtoon signs", () => {
+    it("knows the tags, and only whole ones", () => {
+        const tag = (title: string) => hasWebtoonTag([{ title }]);
+        expect(tag("Webtoon")).toBe(true);
+        expect(tag("webtoons ")).toBe(true);
+        expect(tag("Long Strip")).toBe(true);
+        expect(tag("Not a webtoon")).toBe(false);
+        expect(hasWebtoonTag([])).toBe(false);
+    });
+
+    it("knows the strips, even with a few short pages", () => {
+        const strip = page(800, 4500);
+        expect(hasStripPages([strip, strip, page(800, 200)])).toBe(true);
+        expect(hasStripPages([strip])).toBe(true);
+    });
+
+    it("leaves the pages of a manga alone", () => {
+        const manga = page(1419, 2200);
+        expect(hasStripPages([manga, manga, page(800, 4500)])).toBe(false);
+        expect(hasStripPages([page(2000, 1400)])).toBe(false);
+        expect(hasStripPages([])).toBe(false);
+        expect(hasStripPages([page(0, 0)])).toBe(false);
+    });
+});
+
+describe("series page", () => {
+    // Answer of the server by part of the address; a number is an HTTP error
+    let answers: Record<string, unknown>;
+    let sent: string[];
+
+    beforeEach(() => {
+        sent = [];
+        answers = {
+            "/Series/7": { id: 7, name: "Series", libraryId: 3 },
+            "/Series/metadata": {
+                summary: "",
+                genres: [],
+                tags: [],
+                writers: [],
+                pencillers: [],
+                publicationStatus: 0,
+                language: "en",
+            },
+            "/reading-profile/3/7": { readerMode: 0 },
+            "/Series/volumes": [
+                {
+                    id: 1,
+                    name: "1",
+                    chapters: [
+                        {
+                            id: 70,
+                            number: "1",
+                            range: "1",
+                            pages: 5,
+                            pagesRead: 0,
+                            isSpecial: false,
+                            releaseDate: "2024-01-01T00:00:00",
+                            created: "2024-01-01T00:00:00",
+                        },
+                    ],
+                },
+            ],
+            "/Reader/chapter-info": { pageDimensions: [page(1000, 1500)] },
+        };
+        vi.stubGlobal("Application", {
+            getState: (key: string) =>
+                ({ kavita_url: "http://kavita", kavita_apikey: "key" })[key],
+            scheduleRequest: ({ url }: { url: string }) => {
+                const path = url.replace("http://kavita/api", "");
+                sent.push(path);
+                const key = Object.keys(answers).find((k) =>
+                    path.startsWith(k),
+                );
+                const answer = key === undefined ? 404 : answers[key];
+                return Promise.resolve(
+                    typeof answer === "number"
+                        ? [{ status: answer }, ""]
+                        : [{ status: 200 }, JSON.stringify(answer)],
+                );
+            },
+            arrayBufferToUTF8String: (buffer: string) => buffer,
+        });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    const details = async () =>
+        (await new MangaProvider(new ChapterProvider()).getMangaDetails("7"))
+            .mangaInfo;
+
+    describe("webtoon", () => {
+        it("is not one with normal pages", async () => {
+            expect((await details()).isWebtoon).toBe(false);
+            expect(sent).toContain(
+                "/Reader/chapter-info?chapterId=70&includeDimensions=true",
+            );
+        });
+
+        it("is one with long strips", async () => {
+            answers["/Reader/chapter-info"] = {
+                pageDimensions: [page(800, 5000)],
+            };
+            expect((await details()).isWebtoon).toBe(true);
+        });
+
+        it("is one when Kavita reads it as one", async () => {
+            answers["/reading-profile/3/7"] = { readerMode: 2 };
+            expect((await details()).isWebtoon).toBe(true);
+        });
+
+        it("trusts the tag without asking anything more", async () => {
+            answers["/Series/metadata"] = {
+                ...(answers["/Series/metadata"] as object),
+                tags: [{ id: 1, title: "Webtoon" }],
+            };
+            expect((await details()).isWebtoon).toBe(true);
+            expect(sent.join()).not.toMatch(/reading-profile|chapter-info/);
+        });
+
+        it("still shows the series when the checks fail", async () => {
+            answers["/reading-profile/3/7"] = 404;
+            answers["/Reader/chapter-info"] = 500;
+            const info = await details();
+            expect(info.primaryTitle).toBe("Series");
+            expect(info.isWebtoon).toBe(false);
+        });
+    });
+});

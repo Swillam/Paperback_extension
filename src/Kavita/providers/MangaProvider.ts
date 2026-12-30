@@ -8,11 +8,19 @@ import {
     seriesInfoLines,
 } from "../utils/manga";
 import { contentRatingFor } from "../utils/rating";
+import {
+    hasStripPages,
+    hasWebtoonTag,
+    WEBTOON_READER_MODE,
+} from "../utils/webtoon";
+import { ChapterProvider } from "./ChapterProvider";
 
 /**
  * Handles fetching manga details and information
  */
 export class MangaProvider {
+    constructor(private chapterProvider: ChapterProvider) {}
+
     /**
      * Retrieves detailed information for a specific manga
      */
@@ -58,7 +66,7 @@ export class MangaProvider {
             authors.push(writer.name);
         }
 
-        return {
+        const sourceManga: SourceManga = {
             mangaId: mangaId,
             mangaInfo: {
                 primaryTitle: seriesResult.name,
@@ -100,5 +108,58 @@ export class MangaProvider {
                 },
             },
         };
+
+        sourceManga.mangaInfo.isWebtoon = await this.isWebtoon(
+            sourceManga,
+            seriesResult.libraryId,
+            [
+                ...(seriesMetadata.genres as Kavita.Genre[]),
+                ...(seriesMetadata.tags as Kavita.Genre[]),
+            ],
+        );
+        return sourceManga;
+    }
+
+    /**
+     * Whether Paperback must scroll the pages vertically: the series is tagged as
+     * a webtoon, or is read as one in Kavita, or its first chapter is made of
+     * long strips. The user can still choose otherwise in Paperback.
+     */
+    private async isWebtoon(
+        sourceManga: SourceManga,
+        libraryId: number,
+        tags: { title: string }[],
+    ): Promise<boolean> {
+        if (hasWebtoonTag(tags)) return true;
+
+        const url = getKavitaUrl();
+        const optional = async <T>(request: Promise<T>) => {
+            try {
+                return await request;
+            } catch (error) {
+                console.log(`Webtoon check failed: ${String(error)}`);
+                return undefined;
+            }
+        };
+        const [profile, chapters] = await Promise.all([
+            optional(
+                fetchJSON<Kavita.ReadingProfile>({
+                    url: `${url}/reading-profile/${libraryId}/${sourceManga.mangaId}`,
+                    method: "GET",
+                }),
+            ),
+            // Paperback asks for them right after: they are kept until then
+            optional(this.chapterProvider.getChapters(sourceManga)),
+        ]);
+        if (profile?.readerMode === WEBTOON_READER_MODE) return true;
+        if (!chapters?.length) return false;
+
+        const info = await optional(
+            fetchJSON<Kavita.ChapterInfo>({
+                url: `${url}/Reader/chapter-info?chapterId=${chapters[0].chapterId}&includeDimensions=true`,
+                method: "GET",
+            }),
+        );
+        return hasStripPages(info?.pageDimensions ?? []);
     }
 }

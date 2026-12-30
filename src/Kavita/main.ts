@@ -59,8 +59,10 @@ export class KavitaExtension implements KavitaImplementation {
 
     // Shared, so the age ratings are only asked once
     private ratingProvider: RatingProvider = new RatingProvider();
-    private mangaProvider: MangaProvider = new MangaProvider();
     private chapterProvider: ChapterProvider = new ChapterProvider();
+    private mangaProvider: MangaProvider = new MangaProvider(
+        this.chapterProvider,
+    );
     private searchProvider: SearchProvider = new SearchProvider(
         this.ratingProvider,
     );
