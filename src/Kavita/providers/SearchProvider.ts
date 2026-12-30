@@ -24,7 +24,7 @@ import {
     type KavitaSearchQuery,
 } from "../utils/filters";
 import { coverUrl } from "../utils/images";
-import { fetchReadableLibraries } from "../utils/libraries";
+import { fetchLibraries } from "../utils/libraries";
 import { nextPageMetadata, pageFromMetadata } from "../utils/paging";
 import {
     fetchAllSeries,
@@ -101,7 +101,7 @@ export class SearchProvider {
     async getAdvancedSearchForm(
         query: KavitaSearchQuery,
     ): Promise<KavitaSearchForm> {
-        const libraries = await fetchReadableLibraries();
+        const libraries = await fetchLibraries();
         const tagSections = await this.fetchTagSections(libraries);
 
         return new KavitaSearchForm(

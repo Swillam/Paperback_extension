@@ -144,7 +144,7 @@ describe("covers returned by the providers", () => {
 
     it("the series page", async () => {
         const manga = await new MangaProvider(
-            new ChapterProvider(),
+            new ChapterProvider(() => Promise.resolve("Bearer t")),
         ).getMangaDetails("7");
         expect(manga.mangaInfo.thumbnailUrl).toMatch(LOOKS_LIKE_AN_IMAGE);
     });

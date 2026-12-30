@@ -135,7 +135,9 @@ describe("ChapterProvider.processTitlesForUpdates", () => {
             queued(2, "B"),
         ]);
 
-        await new ChapterProvider().processTitlesForUpdates(manager);
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates(manager);
 
         expect(sent).toHaveLength(1);
         expect(sent[0]?.url).toBe("http://kavita/api/Series/series-by-ids");
@@ -152,7 +154,9 @@ describe("ChapterProvider.processTitlesForUpdates", () => {
             queued(1, "A", { unreadChapterCount: 3, chapterCount: 10 }),
         ]);
 
-        await new ChapterProvider().processTitlesForUpdates(manager);
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates(manager);
 
         expect(skipped).toEqual([]);
     });
@@ -164,7 +168,9 @@ describe("ChapterProvider.processTitlesForUpdates", () => {
             queued(7, "X"),
         ]);
 
-        await new ChapterProvider().processTitlesForUpdates(manager);
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates(manager);
 
         expect(skipped).toEqual(["7"]);
     });
@@ -173,7 +179,9 @@ describe("ChapterProvider.processTitlesForUpdates", () => {
         failRequests = true;
         const { skipped, manager } = updateManager([queued(1, "A")]);
 
-        await new ChapterProvider().processTitlesForUpdates(manager);
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates(manager);
 
         expect(skipped).toEqual([]);
     });
@@ -182,7 +190,9 @@ describe("ChapterProvider.processTitlesForUpdates", () => {
         const items = Array.from({ length: 250 }, (_, i) => queued(i + 1, "A"));
         const { manager } = updateManager(items);
 
-        await new ChapterProvider().processTitlesForUpdates(manager);
+        await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).processTitlesForUpdates(manager);
 
         expect(sent).toHaveLength(3);
         const sizes = sent.map(

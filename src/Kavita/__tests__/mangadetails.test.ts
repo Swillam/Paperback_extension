@@ -94,8 +94,11 @@ describe("series page", () => {
     });
 
     const details = async () =>
-        (await new MangaProvider(new ChapterProvider()).getMangaDetails("7"))
-            .mangaInfo;
+        (
+            await new MangaProvider(
+                new ChapterProvider(() => Promise.resolve("Bearer t")),
+            ).getMangaDetails("7")
+        ).mangaInfo;
 
     describe("webtoon", () => {
         it("is not one with normal pages", async () => {

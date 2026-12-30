@@ -20,8 +20,9 @@ import {
     inReadingOrder,
     stripFileExtension,
 } from "../utils/chapters";
-import { fetchJSON } from "../utils/CommonUtils";
+import { fetchJSON, sendRequest } from "../utils/CommonUtils";
 import { normalizeLanguage } from "../utils/language";
+import { EPUB_FORMAT } from "../utils/manga";
 import { TtlCache } from "../utils/TtlCache";
 import { chunk, shouldRefreshChapters } from "../utils/updates";
 
@@ -37,6 +38,9 @@ export class ChapterProvider {
     // The app asks for the chapters of a series several times in a row
     // (chapter list, progress, progress form): avoid hitting the server each time
     private chapterCache = new TtlCache<Chapter[]>(CHAPTER_CACHE_TTL_MS);
+
+    // Gives the Authorization header of the files Paperback downloads itself
+    constructor(private authorize: () => Promise<string>) {}
 
     /**
      * Forgets the cached chapters of a series, to call after changing its progress
@@ -172,6 +176,9 @@ export class ChapterProvider {
         };
 
         const result = await fetchJSON<Kavita.Chapter>(request);
+        if (result.files?.[0]?.format === EPUB_FORMAT) {
+            return this.getBook(chapterId, mangaId, result.files.length);
+        }
 
         const pages: string[] = [];
         for (let i = 0; i < result.pages; i++) {
@@ -186,6 +193,47 @@ export class ChapterProvider {
             pages: pages,
         };
         return chapterDetails;
+    }
+
+    /**
+     * A chapter made of text: the EPUB file itself, for the reader of Paperback
+     */
+    private async getBook(
+        chapterId: string,
+        mangaId: string,
+        fileCount: number,
+    ): Promise<ChapterDetails> {
+        // Kavita would send them together in a zip file
+        if (fileCount > 1) {
+            throw new Error(
+                "This book is split in several files, which Paperback cannot open",
+            );
+        }
+
+        const url = `${getKavitaUrl()}/Download`;
+        // A small request first: a refused download would only show an
+        // unreadable book
+        const [{ status }] = await sendRequest({
+            url: `${url}/chapter-size?chapterId=${chapterId}`,
+            method: "GET",
+        });
+        if (status === 403) {
+            throw new Error(
+                'Your Kavita account needs the "Download" role to read books',
+            );
+        }
+
+        return {
+            type: "file",
+            format: "epub",
+            id: chapterId,
+            mangaId,
+            request: {
+                url: `${url}/chapter?chapterId=${chapterId}`,
+                method: "GET",
+                headers: { Authorization: await this.authorize() },
+            },
+        };
     }
 
     /**

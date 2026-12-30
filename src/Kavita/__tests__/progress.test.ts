@@ -61,7 +61,9 @@ const manga = {
 const writes = () => sent.filter((r) => r.method === "POST");
 
 async function openForm(): Promise<MangaProgressForm> {
-    const provider = new ProgressProvider(new ChapterProvider());
+    const provider = new ProgressProvider(
+        new ChapterProvider(() => Promise.resolve("Bearer t")),
+    );
     return (await provider.getMangaProgressManagementForm(
         manga,
     )) as MangaProgressForm;
@@ -214,7 +216,7 @@ describe("mark as read up to a chapter", () => {
 describe("chapter read actions", () => {
     const run = (additionalInfo?: Record<string, string>) =>
         new ProgressProvider(
-            new ChapterProvider(),
+            new ChapterProvider(() => Promise.resolve("Bearer t")),
         ).processChapterReadActionQueue([
             {
                 id: "action",
@@ -250,9 +252,9 @@ describe("last read chapter", () => {
     const special = { isSpecial: true, number: "-100000" };
     const lastRead = async () =>
         (
-            await new ProgressProvider(new ChapterProvider()).getMangaProgress(
-                manga,
-            )
+            await new ProgressProvider(
+                new ChapterProvider(() => Promise.resolve("Bearer t")),
+            ).getMangaProgress(manga)
         )?.lastReadChapter.chapterId;
     const volume = (...chapters: unknown[]) => [{ id: 1, name: "1", chapters }];
 
@@ -304,7 +306,9 @@ describe("specials", () => {
                 ],
             },
         ];
-        const chapters = await new ChapterProvider().getChapters(manga);
+        const chapters = await new ChapterProvider(() =>
+            Promise.resolve("Bearer t"),
+        ).getChapters(manga);
         expect(chapters.map((c) => [c.volume, c.chapNum])).toEqual([
             [2, 1],
             [0, 4],

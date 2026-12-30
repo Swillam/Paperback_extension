@@ -52,7 +52,9 @@ afterEach(() => {
 async function chapterLanguages(
     additionalInfo?: Record<string, string>,
 ): Promise<string[]> {
-    const chapters = await new ChapterProvider().getChapters({
+    const chapters = await new ChapterProvider(() =>
+        Promise.resolve("Bearer t"),
+    ).getChapters({
         mangaId: "5",
         mangaInfo: { additionalInfo },
     } as never);
