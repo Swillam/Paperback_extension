@@ -20,6 +20,7 @@ import {
     searchTagId,
 } from "../utils/filters";
 import { coverUrl } from "../utils/images";
+import { fetchReadableLibraries } from "../utils/libraries";
 import { nextPageMetadata, pageFromMetadata } from "../utils/paging";
 import {
     parseSmartFilterSectionId,
@@ -61,40 +62,32 @@ export class DiscoverProvider {
             },
         };
 
-        const sections: DiscoverSection[] = [];
-
         // The groups come in the order chosen in the settings
-        for (const group of getDiscoverOrder()) {
-            if (!isDiscoverSectionEnabled(group)) continue;
-
-            if (group === "libraries") {
-                sections.push(...(await this.getLibrarySections()));
-            } else if (group === "smart_filters") {
-                sections.push(...(await this.getSmartFilterSections()));
-            } else if (builtIn[group]) {
-                sections.push(builtIn[group]);
-            }
-        }
-
-        return sections;
+        const groups = await Promise.all(
+            getDiscoverOrder()
+                .filter(isDiscoverSectionEnabled)
+                .map(async (group) => {
+                    if (group === "libraries")
+                        return await this.getLibrarySections();
+                    if (group === "smart_filters") {
+                        return await this.getSmartFilterSections();
+                    }
+                    return builtIn[group] ? [builtIn[group]] : [];
+                }),
+        );
+        return groups.flat();
     }
 
     /**
      * One carousel per library (book libraries are not supported)
      */
     private async getLibrarySections(): Promise<DiscoverSection[]> {
-        const libraries = await fetchJSON<Kavita.AllLibraries>({
-            url: `${getKavitaUrl()}/Library/libraries`,
-            method: "GET",
-        });
-
-        return libraries
-            .filter((library) => library.type !== 2)
-            .map((library) => ({
-                id: `${library.id}`,
-                title: library.name,
-                type: DiscoverSectionType.prominentCarousel,
-            }));
+        const libraries = await fetchReadableLibraries();
+        return libraries.map((library) => ({
+            id: `${library.id}`,
+            title: library.name,
+            type: DiscoverSectionType.prominentCarousel,
+        }));
     }
 
     /**
@@ -103,14 +96,13 @@ export class DiscoverProvider {
     private async getGenresAndTags(): Promise<
         PagedResults<DiscoverSectionItem>
     > {
-        const items: DiscoverSectionItem[] = [];
-        for (const group of ["genres", "tags"]) {
-            const entries = await fetchJSON<Kavita.Genre[]>({
-                url: `${getKavitaUrl()}/Metadata/${group}`,
-                method: "GET",
-            });
-            for (const entry of entries) {
-                items.push({
+        const groups = await Promise.all(
+            ["genres", "tags"].map(async (group) => {
+                const entries = await fetchJSON<Kavita.Genre[]>({
+                    url: `${getKavitaUrl()}/Metadata/${group}`,
+                    method: "GET",
+                });
+                return entries.map(({ id, title }): DiscoverSectionItem => ({
                     type: "genresCarouselItem",
                     searchQuery: {
                         title: "",
@@ -118,17 +110,16 @@ export class DiscoverProvider {
                             {
                                 id: `tags-${group}`,
                                 value: {
-                                    [searchTagId(group, entry.id, entry.title)]:
-                                        "included",
+                                    [searchTagId(group, id, title)]: "included",
                                 },
                             },
                         ],
                     },
-                    name: entry.title,
-                });
-            }
-        }
-        return { items, metadata: undefined };
+                    name: title,
+                }));
+            }),
+        );
+        return { items: groups.flat(), metadata: undefined };
     }
 
     /**
@@ -220,12 +211,14 @@ export class DiscoverProvider {
 
         const pageSize = getKavitaPageSizeNumber();
         const page = (metadata?.offset ?? 0) + 1;
-        const ratingOf = await this.ratingProvider.getRatings();
-        const series = await fetchJSON<Kavita.SerieResponse[]>({
-            url: `${kavitaURL}/Series/all-v2?PageNumber=${page}&PageSize=${pageSize}`,
-            method: "POST",
-            body: JSON.stringify(decoded),
-        });
+        const [series, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>({
+                url: `${kavitaURL}/Series/all-v2?PageNumber=${page}&PageSize=${pageSize}`,
+                method: "POST",
+                body: JSON.stringify(decoded),
+            }),
+            this.ratingProvider.getRatings(),
+        ]);
 
         const apiKey = getKavitaApiKey();
         return {
@@ -274,8 +267,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const ratingOf = await this.ratingProvider.getRatings();
-        const json = await fetchJSON<Kavita.SerieResponse[]>(request);
+        const [json, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>(request),
+            this.ratingProvider.getRatings(),
+        ]);
         if (json === undefined) {
             throw new Error(`Failed to create results for ${section.title}`);
         }
@@ -309,8 +304,10 @@ export class DiscoverProvider {
             url: `${kavitaURL}/Series/on-deck?PageNumber=${page}&PageSize=${pageSize}`,
             method: "POST",
         };
-        const ratingOf = await this.ratingProvider.getRatings();
-        const json = await fetchJSON<Kavita.SerieResponse[]>(request);
+        const [json, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>(request),
+            this.ratingProvider.getRatings(),
+        ]);
         if (json === undefined) {
             throw new Error(`Failed to create results for ${section.title}`);
         }
@@ -342,9 +339,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const ratingOf = await this.ratingProvider.getRatings();
-        const series =
-            await fetchJSON<Kavita.RecentlyUpdatedResponse[]>(chapterRequest);
+        const [series, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.RecentlyUpdatedResponse[]>(chapterRequest),
+            this.ratingProvider.getRatings(),
+        ]);
 
         const nextMetadata = nextPageMetadata(series.length, pageSize, page);
 
@@ -399,8 +397,10 @@ export class DiscoverProvider {
             method: "POST",
         };
 
-        const ratingOf = await this.ratingProvider.getRatings();
-        const json = await fetchJSON<Kavita.SerieResponse[]>(request);
+        const [json, ratingOf] = await Promise.all([
+            fetchJSON<Kavita.SerieResponse[]>(request),
+            this.ratingProvider.getRatings(),
+        ]);
 
         const items: DiscoverSectionItem[] = [];
         for (const manga of json) {

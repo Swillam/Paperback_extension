@@ -1,5 +1,4 @@
 import {
-    Chapter,
     ChapterReadActionQueueProcessingResult,
     Form,
     MangaProgress,
@@ -56,13 +55,13 @@ export class ProgressProvider {
         sourceManga: SourceManga,
     ): Promise<MangaProgress | undefined> {
         try {
-            const result = await fetchJSON<Kavita.Chapter>({
-                url: `${getKavitaUrl()}/Reader/continue-point?seriesId=${sourceManga.mangaId}`,
-                method: "GET",
-            });
-
-            const chapters: Chapter[] =
-                await this.chapterProvider.getChapters(sourceManga);
+            const [result, chapters] = await Promise.all([
+                fetchJSON<Kavita.Chapter>({
+                    url: `${getKavitaUrl()}/Reader/continue-point?seriesId=${sourceManga.mangaId}`,
+                    method: "GET",
+                }),
+                this.chapterProvider.getChapters(sourceManga),
+            ]);
 
             const chapter = chapters.find(
                 (chapter) => chapter.chapterId === `${result.id}`,

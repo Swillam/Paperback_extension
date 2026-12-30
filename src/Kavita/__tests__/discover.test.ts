@@ -24,6 +24,7 @@ function respond(url: string): unknown {
         return [
             { id: 1, name: "Manga", type: 0 },
             { id: 3, name: "Books", type: 2 },
+            { id: 5, name: "Light novels", type: 4 },
         ];
     }
     return [

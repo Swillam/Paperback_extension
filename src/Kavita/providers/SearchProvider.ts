@@ -4,7 +4,6 @@ import {
     SearchQuery,
     SearchResultItem,
     SortingOption,
-    Tag,
     TagSection,
 } from "@paperback/types";
 import {
@@ -26,6 +25,7 @@ import {
     type FilterPlan,
 } from "../utils/filters";
 import { coverUrl } from "../utils/images";
+import { fetchReadableLibraries } from "../utils/libraries";
 import { nextPageMetadata, pageFromMetadata } from "../utils/paging";
 import {
     fetchAllSeries,
@@ -54,68 +54,53 @@ export class SearchProvider {
      * Returns tag sections for manga search filters
      */
     async getSearchTags(): Promise<TagSection[]> {
-        const kavitaURL = getKavitaUrl();
+        return this.fetchTagSections(await fetchReadableLibraries());
+    }
 
-        const includeLibraryIds: string[] = [];
-
-        const libraryRequest = {
-            url: `${kavitaURL}/Library/libraries`,
-            method: "GET",
-        };
-
-        const libraryResult =
-            await fetchJSON<Kavita.AllLibraries>(libraryRequest);
-
-        for (const library of libraryResult) {
-            if (library.type === 2) continue;
-            includeLibraryIds.push(library.id.toString());
-        }
-
-        const tagNames: string[] = ["genres", "people", "tags"];
-        const tagSections: TagSection[] = [];
-
-        for (const tagName of tagNames) {
-            const libraryParam =
-                includeLibraryIds.length > 0
-                    ? `?libraryIds=${includeLibraryIds.join(",")}`
-                    : "";
-            const request = {
-                url: `${kavitaURL}/Metadata/${tagName}${libraryParam}`,
+    private async fetchTagSections(
+        libraries: Kavita.AllLibraries,
+    ): Promise<TagSection[]> {
+        const libraryParam =
+            libraries.length > 0
+                ? `?libraryIds=${libraries.map(({ id }) => id).join(",")}`
+                : "";
+        const fetchGroup = <T>(group: string) =>
+            fetchJSON<T[]>({
+                url: `${getKavitaUrl()}/Metadata/${group}${libraryParam}`,
                 method: "GET",
-            };
-
-            const tags: Tag[] = [];
-
-            if (tagName === "people") {
-                const result = await fetchJSON<Kavita.Contributor[]>(request);
-                const names: string[] = [];
-                for (const item of result) {
-                    if (!names.includes(item.name)) {
-                        names.push(item.name);
-                        tags.push({
-                            id: searchTagId(tagName, item.id, item.name),
-                            title: item.name,
-                        });
-                    }
-                }
-            } else {
-                const result = await fetchJSON<Kavita.Genre[]>(request);
-                for (const item of result) {
-                    tags.push({
-                        id: searchTagId(tagName, item.id, item.title),
-                        title: item.title,
-                    });
-                }
-            }
-
-            tagSections.push({
-                id: tagName,
-                title: tagName,
-                tags: tags,
             });
+
+        const [genres, people, tags] = await Promise.all([
+            fetchGroup<Kavita.Genre>("genres"),
+            fetchGroup<Kavita.Contributor>("people"),
+            fetchGroup<Kavita.Genre>("tags"),
+        ]);
+
+        // Kavita lists a person once per role: keep each name once
+        const names = new Map<string, number>();
+        for (const { id, name } of people) {
+            if (!names.has(name)) names.set(name, id);
         }
 
-        return tagSections;
+        const toSection = (
+            group: string,
+            entries: Kavita.Genre[],
+        ): TagSection => ({
+            id: group,
+            title: group,
+            tags: entries.map(({ id, title }) => ({
+                id: searchTagId(group, id, title),
+                title,
+            })),
+        });
+        return [
+            toSection("genres", genres),
+            toSection(
+                "people",
+                [...names].map(([title, id]) => ({ id, title })),
+            ),
+            toSection("tags", tags),
+        ];
     }
 
     /**
@@ -124,21 +109,16 @@ export class SearchProvider {
     async getSearchFilters(): Promise<SearchFilter[]> {
         const filters: SearchFilter[] = [];
 
-        const libraries = await fetchJSON<Kavita.AllLibraries>({
-            url: `${getKavitaUrl()}/Library/libraries`,
-            method: "GET",
-        });
+        const libraries = await fetchReadableLibraries();
         filters.push({
             id: "library",
             type: "dropdown",
             options: [
                 { id: ANY_VALUE, value: "Any" },
-                ...libraries
-                    .filter((library) => library.type !== 2)
-                    .map((library) => ({
-                        id: `${library.id}`,
-                        value: library.name,
-                    })),
+                ...libraries.map((library) => ({
+                    id: `${library.id}`,
+                    value: library.name,
+                })),
             ],
             value: ANY_VALUE,
             title: "Library",
@@ -183,7 +163,7 @@ export class SearchProvider {
             title: "Exclude Operator",
         });
 
-        const tags = await this.getSearchTags();
+        const tags = await this.fetchTagSections(libraries);
         for (const tag of tags) {
             filters.push({
                 type: "multiselect",
@@ -222,8 +202,10 @@ export class SearchProvider {
 
             // Both a title and filters: keep the series that satisfy the two
             if (plan.main && found.length > 0) {
-                const matching = seriesIds(await fetchAllSeries(plan.main));
-                const isKept = await this.getPlanRestrictions(plan);
+                const [matching, isKept] = await Promise.all([
+                    fetchAllSeries(plan.main).then(seriesIds),
+                    this.getPlanRestrictions(plan),
+                ]);
                 found = found.filter(
                     (series) => matching.has(series.id) && isKept(series.id),
                 );
@@ -246,8 +228,10 @@ export class SearchProvider {
             statements: [],
             combination: FILTER_COMBINATION.And,
         };
-        const series = await fetchSeriesPage(main, page, pageSize, sort);
-        const isKept = await this.getPlanRestrictions(plan);
+        const [series, isKept] = await Promise.all([
+            fetchSeriesPage(main, page, pageSize, sort),
+            this.getPlanRestrictions(plan),
+        ]);
 
         return {
             items: await this.toItems(series.filter((s) => isKept(s.id))),
@@ -263,12 +247,12 @@ export class SearchProvider {
     private async getPlanRestrictions(
         plan: FilterPlan,
     ): Promise<(seriesId: number) => boolean> {
-        const excluded = plan.excluded
-            ? seriesIds(await fetchAllSeries(plan.excluded))
-            : undefined;
-        const required = plan.required
-            ? seriesIds(await fetchAllSeries(plan.required))
-            : undefined;
+        const idsOf = async (group: FilterPlan["main"]) =>
+            group ? seriesIds(await fetchAllSeries(group)) : undefined;
+        const [excluded, required] = await Promise.all([
+            idsOf(plan.excluded),
+            idsOf(plan.required),
+        ]);
 
         return (id) => !excluded?.has(id) && (required?.has(id) ?? true);
     }
@@ -308,12 +292,15 @@ export class SearchProvider {
             }
         };
 
-        const result = await fetchJSON<Kavita.SearchResponse>({
-            url: `${getKavitaUrl()}/Search/search?queryString=${encodeURIComponent(text)}`,
-            method: "GET",
-        });
+        const [result, named] = await Promise.all([
+            fetchJSON<Kavita.SearchResponse>({
+                url: `${getKavitaUrl()}/Search/search?queryString=${encodeURIComponent(text)}`,
+                method: "GET",
+            }),
+            this.findSeriesByName(text, sort),
+        ]);
 
-        add(await this.findSeriesByName(text, sort));
+        add(named);
         add(
             (result?.series ?? []).map(({ seriesId, name }) => ({
                 id: seriesId,
