@@ -1,3 +1,5 @@
+import { toInt } from "./numbers";
+
 const FILE_EXTENSION = /\.(cbz|cbr|cb7|cbt|zip|rar|7z|tar|epub|pdf)$/i;
 
 // Kavita uses this date when a chapter has no release date
@@ -45,6 +47,28 @@ export function readingStatusOf(
     return chapters.every((c) => isChapterRead(c.pages, c.pagesRead))
         ? "read"
         : "reading";
+}
+
+/**
+ * Last chapter read to the end, in reading order. The specials come after the
+ * whole series and have their own numbers: they only count when there is
+ * nothing else.
+ */
+export function lastReadChapter<
+    T extends {
+        version?: string;
+        additionalInfo?: Record<string, string>;
+    },
+>(chapters: T[]): T | undefined {
+    const regular = chapters.filter((chapter) => !chapter.version);
+    return (regular.length > 0 ? regular : chapters)
+        .filter((chapter) =>
+            isChapterRead(
+                toInt(chapter.additionalInfo?.pages),
+                toInt(chapter.additionalInfo?.pagesRead),
+            ),
+        )
+        .pop();
 }
 
 /**

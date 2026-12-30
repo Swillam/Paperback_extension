@@ -35,14 +35,14 @@ describe("shouldRefreshChapters", () => {
         );
     });
 
-    it("skips a series that still has unread chapters", () => {
+    it("does not miss the new chapters of a series with unread ones", () => {
         expect(
             shouldRefreshChapters({
                 ...base,
                 apiMarker: "2024-02-01T00:00:00",
                 unreadChapterCount: 3,
             }),
-        ).toBe(false);
+        ).toBe(true);
     });
 
     it("does not rely on counts that are not known yet", () => {
@@ -144,6 +144,17 @@ describe("ChapterProvider.processTitlesForUpdates", () => {
         });
         // 1 is unchanged: skipped. 2 got a new chapter: left to Paperback's default flow
         expect(skipped).toEqual(["1"]);
+    });
+
+    it("finds the new chapters of a series with unread ones", async () => {
+        apiSeries = [{ id: 1, lastChapterAddedUtc: "A2" }];
+        const { skipped, manager } = updateManager([
+            queued(1, "A", { unreadChapterCount: 3, chapterCount: 10 }),
+        ]);
+
+        await new ChapterProvider().processTitlesForUpdates(manager);
+
+        expect(skipped).toEqual([]);
     });
 
     it("skips the series Kavita does not return", async () => {

@@ -2,6 +2,12 @@
 
 Changes to the Kavita extension, newest first.
 
+## Unreleased
+
+- Fix: the new chapters of a series that still had unread ones were never found. "Skip by Unread Chapters" (Updates) was on by default; it is now off, unless you chose a value yourself.
+- Fix: Paperback was told that the next chapter to read was already read. It now gets the last chapter read to the end, or nothing for a series not started.
+- Fix: the chapters without a language in Kavita were all shown as English. They now take the language of their series, else the new "Default Chapter Language" setting (Search & Lists).
+
 ## 1.1.0
 
 - Fix: the status chosen in the progress form was never sent, because the form had no Submit button. It now has Submit and Cancel, a series with a chapter started but not finished is "In progress", and submitting without a change sends nothing.

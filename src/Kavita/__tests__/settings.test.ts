@@ -93,17 +93,17 @@ describe("shouldRefreshChapters with the update settings", () => {
         expect(shouldRefreshChapters(changed)).toBe(true);
     });
 
-    it("skips by unread chapters, as before the setting existed", () => {
+    it("only skips by unread chapters when asked to", () => {
         expect(
             shouldRefreshChapters({ ...changed, unreadChapterCount: 2 }),
-        ).toBe(false);
+        ).toBe(true);
         expect(
             shouldRefreshChapters({
                 ...changed,
                 unreadChapterCount: 2,
-                skipUnread: 0,
+                skipUnread: 1,
             }),
-        ).toBe(true);
+        ).toBe(false);
         expect(
             shouldRefreshChapters({
                 ...changed,
@@ -204,9 +204,9 @@ describe("discover order", () => {
 });
 
 describe("settings getters", () => {
-    it("have defaults that keep the previous behaviour", () => {
+    it("have defaults that miss no chapter", () => {
         expect(getOptimizeUpdates()).toBe(true);
-        expect(getSkipUnreadThreshold()).toBe(1);
+        expect(getSkipUnreadThreshold()).toBe(0);
         expect(getSkipNewThreshold()).toBe(0);
         expect(getSkipStatuses()).toEqual([]);
         expect(getDiscoverOrder()).toEqual([...DISCOVER_GROUPS]);
@@ -226,7 +226,7 @@ describe("settings getters", () => {
     it("ignore invalid thresholds", () => {
         state["kavita_skip_unread"] = ["abc"];
         state["kavita_skip_new"] = ["500"];
-        expect(getSkipUnreadThreshold()).toBe(1);
+        expect(getSkipUnreadThreshold()).toBe(0);
         expect(getSkipNewThreshold()).toBe(0);
     });
 
@@ -235,6 +235,7 @@ describe("settings getters", () => {
         state["kavita_show_ondeck"] = false;
         state["kavita_discover_order"] = ["libraries"];
         state["kavita_skip_unread"] = ["50"];
+        state["kavita_default_language"] = ["fr"];
         resetSettings();
         expect(state).toEqual({
             kavita_url: "http://kavita",
