@@ -100,6 +100,22 @@ describe("series page", () => {
             ).getMangaDetails("7")
         ).mangaInfo;
 
+    // Paperback refuses the chapters that do not carry the very object it sent
+    it("gives chapters attached to the series sent by the app", async () => {
+        const chapters = new ChapterProvider(() => Promise.resolve("Bearer t"));
+        const opened = await new MangaProvider(chapters).getMangaDetails("7");
+
+        for (let i = 0; i < 2; i++) {
+            const fromApp = structuredClone(opened);
+            const [chapter] = await chapters.getChapters(fromApp);
+            expect(chapter.sourceManga).toBe(fromApp);
+        }
+        // and the server was still asked only once
+        expect(
+            sent.filter((path) => path.startsWith("/Series/volumes")),
+        ).toHaveLength(1);
+    });
+
     describe("webtoon", () => {
         it("is not one with normal pages", async () => {
             expect((await details()).isWebtoon).toBe(false);
